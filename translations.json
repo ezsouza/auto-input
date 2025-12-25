@@ -1,0 +1,744 @@
+{
+  "en-US": {
+    "app_title": "AutoInput Pro",
+    "app_subtitle": "Automation Suite for Mouse & Keyboard",
+    "common": {
+      "close": "Close",
+      "save": "Save",
+      "cancel": "Cancel",
+      "ok": "OK",
+      "yes": "Yes",
+      "no": "No",
+      "apply": "Apply",
+      "reset": "Reset"
+    },
+    "menu": {
+      "file": "File",
+      "edit": "Edit",
+      "view": "View",
+      "automation": "Automation",
+      "settings": "Settings",
+      "help": "Help"
+    },
+    "menu_items": {
+      "save_config": "Save Configuration",
+      "load_config": "Load Configuration",
+      "export_settings": "Export Settings",
+      "import_settings": "Import Settings",
+      "exit": "Exit",
+      "preferences": "Preferences",
+      "clear_mouse": "Clear Mouse Settings",
+      "clear_keyboard": "Clear Keyboard Settings",
+      "toggle_fullscreen": "Toggle Fullscreen",
+      "switch_mouse": "Switch to Mouse Tab",
+      "switch_keyboard": "Switch to Keyboard Tab",
+      "start_all": "Start All",
+      "stop_all": "Stop All (F9)",
+      "quick_mouse": "Quick Mouse Click",
+      "quick_keyboard": "Quick Keyboard Sequence",
+      "language": "Language",
+      "documentation": "Documentation",
+      "shortcuts": "Keyboard Shortcuts",
+      "about": "About"
+    },
+    "tabs": {
+      "auto_click": "  Auto Click  ",
+      "auto_keyboard": "  Auto Keyboard  "
+    },
+    "status": {
+      "ready": "Ready",
+      "running": "Running",
+      "idle": "Idle",
+      "stopped": "Stopped"
+    },
+    "target_window": {
+      "title": "Target Window",
+      "any_window": "Any Window",
+      "select_button": "Select Window",
+      "selector_title": "Select Target Window",
+      "selector_subtitle": "Choose the application where automation will run",
+      "refresh": "↻ Refresh",
+      "select": "Select"
+    },
+    "click_settings": {
+      "title": "Click Settings",
+      "interval": "Interval",
+      "button": "Button",
+      "type": "Type",
+      "repeat": "Repeat",
+      "button_left": "Left",
+      "button_right": "Right",
+      "button_middle": "Middle",
+      "type_single": "Single",
+      "type_double": "Double",
+      "repeat_placeholder": "0 = infinite"
+    },
+    "keyboard_settings": {
+      "title": "Keyboard Settings",
+      "keys_sequence": "Key Sequence",
+      "add_key": "Add Key",
+      "clear_all": "Clear All",
+      "ready_capture": "Ready to capture keys",
+      "waiting_key": "Waiting for key press...",
+      "press_key": "Press a key...",
+      "key_added": "Key '{key}' added ({total} total)",
+      "sequence_cleared": "Sequence cleared",
+      "interval": "Interval",
+      "hold_duration": "Hold Duration",
+      "repeat": "Repeat",
+      "repeat_placeholder": "0 = infinite"
+    },
+    "controls": {
+      "start": "Start",
+      "stop": "Stop",
+      "pause": "Pause"
+    },
+    "footer": {
+      "text": "Press F9 to stop all actions  •  AutoInput Pro v1.0"
+    },
+    "messages": {
+      "config_saved": "Configuration saved successfully!",
+      "config_loaded": "Configuration loaded successfully!",
+      "settings_exported": "Settings exported successfully!",
+      "settings_imported": "Settings imported! Restart to apply changes.",
+      "mouse_cleared": "Mouse settings cleared!",
+      "keyboard_cleared": "Keyboard settings cleared!",
+      "no_keys": "Please add at least one key first!",
+      "save_error": "Failed to save configuration: {error}",
+      "load_error": "Failed to load configuration: {error}",
+      "export_error": "Failed to export settings: {error}",
+      "import_error": "Failed to import settings: {error}",
+      "menu_config_error": "Failed to save menu configuration: {error}",
+      "language_changed": "Language changed! Restart application to apply.",
+      "language_restart_confirm": "The application will restart to apply the new language.\n\nAll running automations will be stopped.\n\nContinue?"
+    },
+    "dialogs": {
+      "preferences_title": "Preferences",
+      "preferences_info": "Configure application settings and customize your menu.",
+      "menu_configuration_tab": "Menu Configuration",
+      "appearance_tab": "Appearance",
+      "appearance_coming_soon": "Theme and appearance settings coming soon...",
+      "save_and_apply": "Save & Apply",
+      "enable_disable_items": "Enable or disable menu items below:",
+      "prefs_saved": "Preferences saved successfully!\nMenu has been updated.",
+      "prefs_save_error": "Failed to save preferences:\n{error}",
+      "shortcuts_title": "Keyboard Shortcuts",
+      "about_title": "About",
+      "about_version": "Version 1.0",
+      "about_description": "Automation Suite for Mouse & Keyboard\n\nA powerful tool for automating\nmouse clicks and keyboard sequences.",
+      "language_title": "Select Language",
+      "language_description": "Choose your preferred language:",
+      "language_english": "English (US)",
+      "language_portuguese": "Português (BR)"
+    },
+    "file_dialogs": {
+      "save_config_title": "Save Configuration",
+      "load_config_title": "Load Configuration",
+      "export_settings_title": "Export All Settings",
+      "import_settings_title": "Import Settings",
+      "json_files": "JSON files",
+      "all_files": "All files"
+    },
+    "dialog_titles": {
+      "success": "Success",
+      "error": "Error",
+      "info": "Info"
+    },
+    "documentation": {
+      "title": "Documentation",
+      "subtitle": "Complete guide to using AutoInput Pro",
+      "tabs": {
+        "overview": "Overview",
+        "features": "Features",
+        "usage": "Usage Guide",
+        "menu": "Menu Reference",
+        "shortcuts": "Shortcuts",
+        "customization": "Customization"
+      },
+      "content": {
+        "overview": {
+          "title": "Welcome to AutoInput Pro",
+          "description": "AutoInput Pro is a powerful automation tool designed for automating mouse clicks and keyboard sequences with precision and flexibility.",
+          "what_is": {
+            "title": "What is AutoInput Pro?",
+            "description": "A professional automation suite that allows you to create complex mouse clicking patterns and keyboard sequences, with support for window-specific targeting, customizable intervals, and advanced configuration options."
+          },
+          "use_cases": {
+            "title": "Use Cases",
+            "items": [
+              "Gaming: Automate repetitive tasks in games",
+              "Testing: Automated UI and application testing",
+              "Productivity: Streamline repetitive workflows",
+              "Data Entry: Speed up form filling and data input",
+              "Accessibility: Assist users with mobility challenges"
+            ]
+          }
+        },
+        "features": {
+          "title": "Key Features",
+          "items": [
+            {
+              "title": "Auto Click",
+              "description": "Automated mouse clicking with full customization:",
+              "features": [
+                "Adjustable interval (0.01s to 5s)",
+                "Multiple button support (Left, Right, Middle)",
+                "Single or double click modes",
+                "Repeat count or infinite mode",
+                "Window-specific targeting"
+              ]
+            },
+            {
+              "title": "Auto Keyboard",
+              "description": "Advanced keyboard sequence automation:",
+              "features": [
+                "Record custom key sequences",
+                "Adjustable interval between keys",
+                "Custom key hold duration",
+                "Repeat count or infinite mode",
+                "Window-specific targeting"
+              ]
+            },
+            {
+              "title": "Window Targeting",
+              "description": "Target specific windows for automation:",
+              "features": [
+                "Visual window selector",
+                "Works with minimized windows",
+                "Background automation support",
+                "Any window mode available"
+              ]
+            },
+            {
+              "title": "Configuration Management",
+              "description": "Save and load your automation setups:",
+              "features": [
+                "Save/Load configurations",
+                "Export/Import complete settings",
+                "Multiple configuration profiles",
+                "JSON-based configuration files"
+              ]
+            }
+          ]
+        },
+        "usage": {
+          "title": "Usage Guide",
+          "sections": [
+            {
+              "title": "Setting Up Mouse Automation",
+              "description": "Follow these steps to configure auto clicking:",
+              "steps": [
+                "1. Go to the 'Auto Click' tab",
+                "2. (Optional) Click 'Select Window' to target a specific window",
+                "3. Adjust the interval slider to set click speed",
+                "4. Choose mouse button (Left, Right, or Middle)",
+                "5. Select click type (Single or Double)",
+                "6. Set repeat count (0 for infinite)",
+                "7. Click 'Start' to begin automation",
+                "8. Press 'Stop' or F9 to stop"
+              ]
+            },
+            {
+              "title": "Setting Up Keyboard Automation",
+              "description": "Follow these steps to configure keyboard sequences:",
+              "steps": [
+                "1. Go to the 'Auto Keyboard' tab",
+                "2. (Optional) Click 'Select Window' to target a specific window",
+                "3. Click 'Add Key' and press the desired key",
+                "4. Repeat to add more keys to the sequence",
+                "5. Adjust interval between keys",
+                "6. (Optional) Enable 'Hold Duration' for custom key press time",
+                "7. Set repeat count (0 for infinite)",
+                "8. Click 'Start' to begin automation",
+                "9. Press 'Stop' or F9 to stop"
+              ]
+            },
+            {
+              "title": "Saving Configurations",
+              "description": "Save your automation setups for later use:",
+              "steps": [
+                "1. Configure your mouse and keyboard settings",
+                "2. Go to File → Save Configuration",
+                "3. Choose a location and filename",
+                "4. Click Save",
+                "5. Load anytime via File → Load Configuration"
+              ]
+            }
+          ]
+        },
+        "menu": {
+          "title": "Menu Reference",
+          "description": "Complete guide to all menu options:",
+          "menus": [
+            {
+              "name": "File",
+              "description": "File operations and configuration management:",
+              "items": [
+                "Save Configuration: Save current mouse/keyboard settings",
+                "Load Configuration: Load previously saved settings",
+                "Export Settings: Export all application settings",
+                "Import Settings: Import complete settings package",
+                "Exit: Close the application"
+              ]
+            },
+            {
+              "name": "Edit",
+              "description": "Edit and modify settings:",
+              "items": [
+                "Preferences: Open preferences dialog",
+                "Clear Mouse Settings: Reset mouse automation to defaults",
+                "Clear Keyboard Settings: Reset keyboard automation to defaults"
+              ]
+            },
+            {
+              "name": "View",
+              "description": "View and navigation options:",
+              "items": [
+                "Toggle Fullscreen: Enter or exit fullscreen mode",
+                "Switch to Mouse Tab: Navigate to Auto Click tab",
+                "Switch to Keyboard Tab: Navigate to Auto Keyboard tab"
+              ]
+            },
+            {
+              "name": "Automation",
+              "description": "Quick automation controls:",
+              "items": [
+                "Start All: Start all configured automations",
+                "Stop All: Stop all running automations (F9)",
+                "Quick Mouse Click: Start clicking with 0.5s interval",
+                "Quick Keyboard Sequence: Start sequence with 0.05s interval"
+              ]
+            },
+            {
+              "name": "Settings",
+              "description": "Application settings:",
+              "items": [
+                "Language: Change application language (English/Portuguese)"
+              ]
+            },
+            {
+              "name": "Help",
+              "description": "Help and information:",
+              "items": [
+                "Documentation: Open this documentation window",
+                "Keyboard Shortcuts: View all keyboard shortcuts",
+                "About: Application information and version"
+              ]
+            }
+          ]
+        },
+        "shortcuts": {
+          "title": "Keyboard Shortcuts",
+          "description": "Quick access to common functions:",
+          "shortcuts": [
+            {"key": "F9", "action": "Stop all automations immediately"},
+            {"key": "Ctrl+S", "action": "Save current configuration"},
+            {"key": "Ctrl+O", "action": "Load configuration file"},
+            {"key": "F11", "action": "Toggle fullscreen mode"},
+            {"key": "Esc", "action": "Close active menu or dialog"}
+          ]
+        },
+        "customization": {
+          "title": "Customization Options",
+          "description": "Customize AutoInput Pro to fit your needs:",
+          "sections": [
+            {
+              "title": "Menu Customization",
+              "description": "Customize the menu bar by editing config/menu_config.json:",
+              "example": "{\n  \"File\": {\n    \"enabled\": true,\n    \"items\": [\n      {\n        \"label\": \"Save Configuration\",\n        \"action\": \"save_config\",\n        \"enabled\": true\n      }\n    ]\n  }\n}",
+              "steps": [
+                "Edit → Preferences → Open Menu Configuration",
+                "Modify the JSON file",
+                "Save and restart the application"
+              ]
+            },
+            {
+              "title": "Theme Customization",
+              "description": "Customize colors by editing themes/modern_dark.json:",
+              "steps": [
+                "Open themes/modern_dark.json",
+                "Modify color values (hex format)",
+                "Save and restart the application"
+              ]
+            },
+            {
+              "title": "Language",
+              "description": "Change language via Settings → Language menu"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "pt-BR": {
+    "app_title": "AutoInput Pro",
+    "app_subtitle": "Suite de Automação para Mouse e Teclado",
+    "common": {
+      "close": "Fechar",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "ok": "OK",
+      "yes": "Sim",
+      "no": "Não",
+      "apply": "Aplicar",
+      "reset": "Resetar"
+    },
+    "menu": {
+      "file": "Arquivo",
+      "edit": "Editar",
+      "view": "Visualizar",
+      "automation": "Automação",
+      "settings": "Configurações",
+      "help": "Ajuda"
+    },
+    "menu_items": {
+      "save_config": "Salvar Configuração",
+      "load_config": "Carregar Configuração",
+      "export_settings": "Exportar Configurações",
+      "import_settings": "Importar Configurações",
+      "exit": "Sair",
+      "preferences": "Preferências",
+      "clear_mouse": "Limpar Configurações do Mouse",
+      "clear_keyboard": "Limpar Configurações do Teclado",
+      "toggle_fullscreen": "Alternar Tela Cheia",
+      "switch_mouse": "Ir para Aba do Mouse",
+      "switch_keyboard": "Ir para Aba do Teclado",
+      "start_all": "Iniciar Tudo",
+      "stop_all": "Parar Tudo (F9)",
+      "quick_mouse": "Clique Rápido",
+      "quick_keyboard": "Sequência Rápida de Teclado",
+      "language": "Idioma",
+      "documentation": "Documentação",
+      "shortcuts": "Atalhos do Teclado",
+      "about": "Sobre"
+    },
+    "tabs": {
+      "auto_click": "  Auto Clique  ",
+      "auto_keyboard": "  Auto Teclado  "
+    },
+    "status": {
+      "ready": "Pronto",
+      "running": "Executando",
+      "idle": "Ocioso",
+      "stopped": "Parado"
+    },
+    "target_window": {
+      "title": "Janela Alvo",
+      "any_window": "Qualquer Janela",
+      "select_button": "Selecionar Janela",
+      "selector_title": "Selecionar Janela Alvo",
+      "selector_subtitle": "Escolha o aplicativo onde a automação será executada",
+      "refresh": "↻ Atualizar",
+      "select": "Selecionar"
+    },
+    "click_settings": {
+      "title": "Configurações de Clique",
+      "interval": "Intervalo",
+      "button": "Botão",
+      "type": "Tipo",
+      "repeat": "Repetir",
+      "button_left": "Esquerdo",
+      "button_right": "Direito",
+      "button_middle": "Meio",
+      "type_single": "Simples",
+      "type_double": "Duplo",
+      "repeat_placeholder": "0 = infinito"
+    },
+    "keyboard_settings": {
+      "title": "Configurações de Teclado",
+      "keys_sequence": "Sequência de Teclas",
+      "add_key": "Adicionar Tecla",
+      "clear_all": "Limpar Tudo",
+      "ready_capture": "Pronto para capturar teclas",
+      "waiting_key": "Aguardando pressionar tecla...",
+      "press_key": "Pressione uma tecla...",
+      "key_added": "Tecla '{key}' adicionada ({total} total)",
+      "sequence_cleared": "Sequência limpa",
+      "interval": "Intervalo",
+      "hold_duration": "Duração de Pressão",
+      "repeat": "Repetir",
+      "repeat_placeholder": "0 = infinito"
+    },
+    "controls": {
+      "start": "Iniciar",
+      "stop": "Parar",
+      "pause": "Pausar"
+    },
+    "footer": {
+      "text": "Pressione F9 para parar todas as ações  •  AutoInput Pro v1.0"
+    },
+    "messages": {
+      "config_saved": "Configuração salva com sucesso!",
+      "config_loaded": "Configuração carregada com sucesso!",
+      "settings_exported": "Configurações exportadas com sucesso!",
+      "settings_imported": "Configurações importadas! Reinicie para aplicar.",
+      "mouse_cleared": "Configurações do mouse limpas!",
+      "keyboard_cleared": "Configurações do teclado limpas!",
+      "no_keys": "Por favor adicione pelo menos uma tecla primeiro!",
+      "save_error": "Falha ao salvar configuração: {error}",
+      "load_error": "Falha ao carregar configuração: {error}",
+      "export_error": "Falha ao exportar configurações: {error}",
+      "import_error": "Falha ao importar configurações: {error}",
+      "menu_config_error": "Falha ao salvar configuração do menu: {error}",
+      "language_changed": "Idioma alterado! Reinicie o aplicativo para aplicar.",
+      "language_restart_confirm": "O aplicativo será reiniciado para aplicar o novo idioma.\n\nTodas as automações em execução serão paradas.\n\nContinuar?"
+    },
+    "dialogs": {
+      "preferences_title": "Preferências",
+      "preferences_info": "Configure as preferências do aplicativo e personalize seu menu.",
+      "menu_configuration_tab": "Configuração do Menu",
+      "appearance_tab": "Aparência",
+      "appearance_coming_soon": "Configurações de tema e aparência em breve...",
+      "save_and_apply": "Salvar e Aplicar",
+      "enable_disable_items": "Ative ou desative itens do menu abaixo:",
+      "prefs_saved": "Preferências salvas com sucesso!\nO menu foi atualizado.",
+      "prefs_save_error": "Falha ao salvar preferências:\n{error}",
+      "shortcuts_title": "Atalhos do Teclado",
+      "about_title": "Sobre",
+      "about_version": "Versão 1.0",
+      "about_description": "Suite de Automação para Mouse e Teclado\n\nUma ferramenta poderosa para automatizar\ncliques do mouse e sequências de teclado.",
+      "language_title": "Selecionar Idioma",
+      "language_description": "Escolha seu idioma preferido:",
+      "language_english": "English (US)",
+      "language_portuguese": "Português (BR)"
+    },
+    "file_dialogs": {
+      "save_config_title": "Salvar Configuração",
+      "load_config_title": "Carregar Configuração",
+      "export_settings_title": "Exportar Todas as Configurações",
+      "import_settings_title": "Importar Configurações",
+      "json_files": "Arquivos JSON",
+      "all_files": "Todos os arquivos"
+    },
+    "dialog_titles": {
+      "success": "Sucesso",
+      "error": "Erro",
+      "info": "Informação"
+    },
+    "documentation": {
+      "title": "Documentação",
+      "subtitle": "Guia completo para usar o AutoInput Pro",
+      "tabs": {
+        "overview": "Visão Geral",
+        "features": "Recursos",
+        "usage": "Guia de Uso",
+        "menu": "Referência do Menu",
+        "shortcuts": "Atalhos",
+        "customization": "Personalização"
+      },
+      "content": {
+        "overview": {
+          "title": "Bem-vindo ao AutoInput Pro",
+          "description": "AutoInput Pro é uma ferramenta de automação poderosa projetada para automatizar cliques do mouse e sequências de teclado com precisão e flexibilidade.",
+          "what_is": {
+            "title": "O que é AutoInput Pro?",
+            "description": "Uma suite profissional de automação que permite criar padrões complexos de cliques do mouse e sequências de teclado, com suporte para segmentação específica de janelas, intervalos personalizáveis e opções de configuração avançadas."
+          },
+          "use_cases": {
+            "title": "Casos de Uso",
+            "items": [
+              "Jogos: Automatizar tarefas repetitivas em jogos",
+              "Testes: Testes automatizados de UI e aplicativos",
+              "Produtividade: Otimizar fluxos de trabalho repetitivos",
+              "Entrada de Dados: Acelerar preenchimento de formulários",
+              "Acessibilidade: Auxiliar usuários com desafios de mobilidade"
+            ]
+          }
+        },
+        "features": {
+          "title": "Recursos Principais",
+          "items": [
+            {
+              "title": "Auto Clique",
+              "description": "Clique automático do mouse com personalização completa:",
+              "features": [
+                "Intervalo ajustável (0.01s a 5s)",
+                "Suporte a múltiplos botões (Esquerdo, Direito, Meio)",
+                "Modos de clique simples ou duplo",
+                "Contagem de repetições ou modo infinito",
+                "Segmentação específica de janelas"
+              ]
+            },
+            {
+              "title": "Auto Teclado",
+              "description": "Automação avançada de sequência de teclado:",
+              "features": [
+                "Gravar sequências personalizadas de teclas",
+                "Intervalo ajustável entre teclas",
+                "Duração personalizada de pressão de tecla",
+                "Contagem de repetições ou modo infinito",
+                "Segmentação específica de janelas"
+              ]
+            },
+            {
+              "title": "Segmentação de Janelas",
+              "description": "Segmentar janelas específicas para automação:",
+              "features": [
+                "Seletor visual de janelas",
+                "Funciona com janelas minimizadas",
+                "Suporte a automação em segundo plano",
+                "Modo qualquer janela disponível"
+              ]
+            },
+            {
+              "title": "Gerenciamento de Configuração",
+              "description": "Salvar e carregar suas configurações de automação:",
+              "features": [
+                "Salvar/Carregar configurações",
+                "Exportar/Importar configurações completas",
+                "Múltiplos perfis de configuração",
+                "Arquivos de configuração baseados em JSON"
+              ]
+            }
+          ]
+        },
+        "usage": {
+          "title": "Guia de Uso",
+          "sections": [
+            {
+              "title": "Configurando Automação do Mouse",
+              "description": "Siga estes passos para configurar o clique automático:",
+              "steps": [
+                "1. Vá para a aba 'Auto Clique'",
+                "2. (Opcional) Clique em 'Selecionar Janela' para segmentar uma janela específica",
+                "3. Ajuste o controle deslizante de intervalo para definir a velocidade de clique",
+                "4. Escolha o botão do mouse (Esquerdo, Direito ou Meio)",
+                "5. Selecione o tipo de clique (Simples ou Duplo)",
+                "6. Defina a contagem de repetições (0 para infinito)",
+                "7. Clique em 'Iniciar' para começar a automação",
+                "8. Pressione 'Parar' ou F9 para parar"
+              ]
+            },
+            {
+              "title": "Configurando Automação do Teclado",
+              "description": "Siga estes passos para configurar sequências de teclado:",
+              "steps": [
+                "1. Vá para a aba 'Auto Teclado'",
+                "2. (Opcional) Clique em 'Selecionar Janela' para segmentar uma janela específica",
+                "3. Clique em 'Adicionar Tecla' e pressione a tecla desejada",
+                "4. Repita para adicionar mais teclas à sequência",
+                "5. Ajuste o intervalo entre as teclas",
+                "6. (Opcional) Ative 'Duração de Pressão' para tempo personalizado",
+                "7. Defina a contagem de repetições (0 para infinito)",
+                "8. Clique em 'Iniciar' para começar a automação",
+                "9. Pressione 'Parar' ou F9 para parar"
+              ]
+            },
+            {
+              "title": "Salvando Configurações",
+              "description": "Salve suas configurações de automação para uso posterior:",
+              "steps": [
+                "1. Configure suas configurações de mouse e teclado",
+                "2. Vá para Arquivo → Salvar Configuração",
+                "3. Escolha um local e nome de arquivo",
+                "4. Clique em Salvar",
+                "5. Carregue a qualquer momento via Arquivo → Carregar Configuração"
+              ]
+            }
+          ]
+        },
+        "menu": {
+          "title": "Referência do Menu",
+          "description": "Guia completo de todas as opções do menu:",
+          "menus": [
+            {
+              "name": "Arquivo",
+              "description": "Operações de arquivo e gerenciamento de configuração:",
+              "items": [
+                "Salvar Configuração: Salvar configurações atuais de mouse/teclado",
+                "Carregar Configuração: Carregar configurações salvas anteriormente",
+                "Exportar Configurações: Exportar todas as configurações do aplicativo",
+                "Importar Configurações: Importar pacote completo de configurações",
+                "Sair: Fechar o aplicativo"
+              ]
+            },
+            {
+              "name": "Editar",
+              "description": "Editar e modificar configurações:",
+              "items": [
+                "Preferências: Abrir diálogo de preferências",
+                "Limpar Configurações do Mouse: Resetar automação do mouse para padrões",
+                "Limpar Configurações do Teclado: Resetar automação do teclado para padrões"
+              ]
+            },
+            {
+              "name": "Visualizar",
+              "description": "Opções de visualização e navegação:",
+              "items": [
+                "Alternar Tela Cheia: Entrar ou sair do modo tela cheia",
+                "Ir para Aba do Mouse: Navegar para a aba Auto Clique",
+                "Ir para Aba do Teclado: Navegar para a aba Auto Teclado"
+              ]
+            },
+            {
+              "name": "Automação",
+              "description": "Controles rápidos de automação:",
+              "items": [
+                "Iniciar Tudo: Iniciar todas as automações configuradas",
+                "Parar Tudo: Parar todas as automações em execução (F9)",
+                "Clique Rápido: Iniciar cliques com intervalo de 0.5s",
+                "Sequência Rápida de Teclado: Iniciar sequência com intervalo de 0.05s"
+              ]
+            },
+            {
+              "name": "Configurações",
+              "description": "Configurações do aplicativo:",
+              "items": [
+                "Idioma: Alterar idioma do aplicativo (Inglês/Português)"
+              ]
+            },
+            {
+              "name": "Ajuda",
+              "description": "Ajuda e informações:",
+              "items": [
+                "Documentação: Abrir esta janela de documentação",
+                "Atalhos do Teclado: Ver todos os atalhos de teclado",
+                "Sobre: Informações do aplicativo e versão"
+              ]
+            }
+          ]
+        },
+        "shortcuts": {
+          "title": "Atalhos do Teclado",
+          "description": "Acesso rápido a funções comuns:",
+          "shortcuts": [
+            {"key": "F9", "action": "Parar todas as automações imediatamente"},
+            {"key": "Ctrl+S", "action": "Salvar configuração atual"},
+            {"key": "Ctrl+O", "action": "Carregar arquivo de configuração"},
+            {"key": "F11", "action": "Alternar modo tela cheia"},
+            {"key": "Esc", "action": "Fechar menu ou diálogo ativo"}
+          ]
+        },
+        "customization": {
+          "title": "Opções de Personalização",
+          "description": "Personalize o AutoInput Pro para atender suas necessidades:",
+          "sections": [
+            {
+              "title": "Personalização do Menu",
+              "description": "Personalize a barra de menu editando config/menu_config.json:",
+              "example": "{\n  \"Arquivo\": {\n    \"enabled\": true,\n    \"items\": [\n      {\n        \"label\": \"Salvar Configuração\",\n        \"action\": \"save_config\",\n        \"enabled\": true\n      }\n    ]\n  }\n}",
+              "steps": [
+                "Editar → Preferências → Abrir Configuração do Menu",
+                "Modificar o arquivo JSON",
+                "Salvar e reiniciar o aplicativo"
+              ]
+            },
+            {
+              "title": "Personalização do Tema",
+              "description": "Personalize as cores editando themes/modern_dark.json:",
+              "steps": [
+                "Abrir themes/modern_dark.json",
+                "Modificar valores de cores (formato hexadecimal)",
+                "Salvar e reiniciar o aplicativo"
+              ]
+            },
+            {
+              "title": "Idioma",
+              "description": "Alterar idioma via menu Configurações → Idioma"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
