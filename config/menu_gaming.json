@@ -1,0 +1,120 @@
+{
+  "_comment": "Gaming-optimized menu - Focus on quick actions and automation",
+  
+  "File": {
+    "enabled": true,
+    "items": [
+      {
+        "label": "Save Profile",
+        "action": "save_config",
+        "enabled": true
+      },
+      {
+        "label": "Load Profile",
+        "action": "load_config",
+        "enabled": true
+      },
+      {
+        "separator": true
+      },
+      {
+        "label": "Exit",
+        "action": "exit_app",
+        "enabled": true
+      }
+    ]
+  },
+  
+  "Quick Actions": {
+    "enabled": true,
+    "items": [
+      {
+        "label": "Fast Click (0.5s)",
+        "action": "quick_mouse",
+        "enabled": true
+      },
+      {
+        "label": "Rapid Keys (0.05s)",
+        "action": "quick_keyboard",
+        "enabled": true
+      },
+      {
+        "separator": true
+      },
+      {
+        "label": "Start All",
+        "action": "start_all",
+        "enabled": true
+      },
+      {
+        "label": "Emergency Stop (F9)",
+        "action": "stop_all_menu",
+        "enabled": true
+      }
+    ]
+  },
+  
+  "View": {
+    "enabled": true,
+    "items": [
+      {
+        "label": "Fullscreen (F11)",
+        "action": "toggle_fullscreen",
+        "enabled": true
+      },
+      {
+        "separator": true
+      },
+      {
+        "label": "Mouse Tab",
+        "action": "switch_mouse",
+        "enabled": true
+      },
+      {
+        "label": "Keyboard Tab",
+        "action": "switch_keyboard",
+        "enabled": true
+      }
+    ]
+  },
+  
+  "Settings": {
+    "enabled": true,
+    "items": [
+      {
+        "label": "Preferences",
+        "action": "open_preferences",
+        "enabled": true
+      },
+      {
+        "separator": true
+      },
+      {
+        "label": "Reset Mouse",
+        "action": "clear_mouse",
+        "enabled": true
+      },
+      {
+        "label": "Reset Keyboard",
+        "action": "clear_keyboard",
+        "enabled": true
+      }
+    ]
+  },
+  
+  "Help": {
+    "enabled": true,
+    "items": [
+      {
+        "label": "Hotkeys",
+        "action": "show_shortcuts",
+        "enabled": true
+      },
+      {
+        "label": "About",
+        "action": "show_about",
+        "enabled": true
+      }
+    ]
+  }
+}
