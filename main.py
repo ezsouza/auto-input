@@ -4,13 +4,23 @@ Entry point da aplicação
 """
 import customtkinter as ctk
 import os
+import sys
 from gui import AutoClickerApp
+
+
+def _base_dir():
+    """Diretorio base dos recursos (funciona em dev e no .exe do PyInstaller)."""
+    if getattr(sys, "frozen", False):
+        # PyInstaller: recursos ficam em _MEIPASS (onefile) ou _internal (onedir)
+        return getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+    return os.path.dirname(os.path.abspath(__file__))
+
 
 # Configurar tema e modo de cor
 ctk.set_appearance_mode("dark")
 
 # Carregar tema customizado
-theme_path = os.path.join(os.path.dirname(__file__), "themes", "modern_dark.json")
+theme_path = os.path.join(_base_dir(), "themes", "modern_dark.json")
 if os.path.exists(theme_path):
     ctk.set_default_color_theme(theme_path)
 else:
