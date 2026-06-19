@@ -68,10 +68,36 @@ class AutoClickerApp:
         """Checa por novas versões no GitHub e avisa o usuário, se houver."""
         updater.check_async(self.root, language=self.current_language)
 
+    def _icon_path(self):
+        """Caminho do app.ico (funciona em dev e no .exe empacotado)."""
+        base = os.path.dirname(os.path.dirname(__file__))  # raiz (dev) ou _internal (frozen)
+        for candidate in (
+            os.path.join(base, "assets", "app.ico"),            # empacotado
+            os.path.join(base, "packaging", "assets", "app.ico"),  # dev
+        ):
+            if os.path.exists(candidate):
+                return candidate
+        return None
+
+    def apply_window_icon(self):
+        """Define o ícone da janela (favicon no canto superior esquerdo)."""
+        icon = self._icon_path()
+        if not icon:
+            return
+        try:
+            self.root.iconbitmap(icon)
+        except Exception:
+            pass
+
     def setup_window(self):
         """Configura a janela principal"""
         self.root.title(self.translations["app_title"])
         self.root.geometry("900x720")
+
+        # Ícone da janela (CustomTkinter redefine o ícone ~200ms após criar;
+        # aplicamos agora e reaplicamos depois para garantir)
+        self.apply_window_icon()
+        self.root.after(300, self.apply_window_icon)
 
         # Aplicar tema
         theme_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "themes", "modern_dark.json")
