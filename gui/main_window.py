@@ -11,6 +11,8 @@ from .keyboard_tab import KeyboardTab
 from .menu_bar import MenuBar
 from .dialogs import Dialogs
 from .documentation_window import DocumentationWindow
+from core import updater
+from version import UPDATE_CHECK_ENABLED
 
 
 class AutoClickerApp:
@@ -57,17 +59,51 @@ class AutoClickerApp:
         
         # Carregar último estado
         self.root.after(100, self.load_last_state)
-    
+
+        # Verificar atualizações ao iniciar (em background, sem travar a UI)
+        if UPDATE_CHECK_ENABLED:
+            self.root.after(2500, self.check_for_updates)
+
+    def check_for_updates(self):
+        """Checa por novas versões no GitHub e avisa o usuário, se houver."""
+        updater.check_async(self.root, language=self.current_language)
+
+    def _icon_path(self):
+        """Caminho do app.ico (funciona em dev e no .exe empacotado)."""
+        base = os.path.dirname(os.path.dirname(__file__))  # raiz (dev) ou _internal (frozen)
+        for candidate in (
+            os.path.join(base, "assets", "app.ico"),            # empacotado
+            os.path.join(base, "packaging", "assets", "app.ico"),  # dev
+        ):
+            if os.path.exists(candidate):
+                return candidate
+        return None
+
+    def apply_window_icon(self):
+        """Define o ícone da janela (favicon no canto superior esquerdo)."""
+        icon = self._icon_path()
+        if not icon:
+            return
+        try:
+            self.root.iconbitmap(icon)
+        except Exception:
+            pass
+
     def setup_window(self):
         """Configura a janela principal"""
         self.root.title(self.translations["app_title"])
         self.root.geometry("900x720")
-        
+
+        # Ícone da janela (CustomTkinter redefine o ícone ~200ms após criar;
+        # aplicamos agora e reaplicamos depois para garantir)
+        self.apply_window_icon()
+        self.root.after(300, self.apply_window_icon)
+
         # Aplicar tema
         theme_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "themes", "modern_dark.json")
         if os.path.exists(theme_path):
             ctk.set_default_color_theme(theme_path)
-        
+
         # Centralizar
         self.root.update_idletasks()
         width = 900

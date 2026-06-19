@@ -1,124 +1,148 @@
-# AutoInput - Auto Clicker & Keyboard Macro
+# Auto Clicker e Macro Keyboard
 
-Aplicação Python com interface gráfica moderna para automatizar cliques do mouse e execução de sequências de teclado.
+Aplicação Windows com interface gráfica moderna (CustomTkinter) para
+automatizar cliques do mouse e sequências de teclado. Distribuída como
+instalador `.exe` — **não é preciso ter Python** para usar.
+
+## ⬇️ Download
+
+[**› Baixar a última versão (AutoClicker-Setup.exe)**](https://github.com/ezsouza/auto-input/releases/latest)
+
+Todas as versões: [github.com/ezsouza/auto-input/releases](https://github.com/ezsouza/auto-input/releases)
 
 ## 🚀 Funcionalidades
 
-### 🖱️ Auto Click - Mouse
-- ✅ Cliques automáticos configuráveis
-- ✅ Intervalo personalizável (0.01s a 5s)
-- ✅ Suporte para botões: Esquerdo, Direito e Meio
-- ✅ Tipos de clique: Simples ou Duplo
-- ✅ Número de repetições configurável (infinito ou específico)
+### 🖱️ Auto Click — Mouse
+- Cliques automáticos configuráveis
+- Intervalo personalizável (0.01s a 5s)
+- Botões: Esquerdo, Direito e Meio
+- Clique Simples ou Duplo
+- Repetições configuráveis (infinito ou número específico)
 
-### ⌨️ Auto Keyboard - Teclado
-- ✅ Adicionar teclas individualmente por captura
-- ✅ Reprodução automática de sequências de teclas
-- ✅ Intervalo personalizável entre teclas (0.01s a 5s)
-- ✅ **Segurar tecla pressionada** com duração customizável (0.1s a 10s)
-- ✅ Suporte para teclas especiais (Enter, Shift, Ctrl, etc.)
-- ✅ Número de repetições configurável (infinito ou específico)
+### ⌨️ Auto Keyboard — Teclado
+- Captura e reprodução de sequências de teclas
+- Intervalo personalizável entre teclas (0.01s a 5s)
+- **Segurar tecla pressionada** com duração customizável (0.1s a 10s)
+- Suporte a teclas especiais (Enter, Shift, Ctrl, etc.)
+- Repetições configuráveis (infinito ou número específico)
 
 ### 🎮 Controle
-- ✅ **Tecla F9 para PARAR todas as ações**
-- ✅ Interface gráfica moderna com abas (CustomTkinter)
-- ✅ Tema dark com botões arredondados
-- ✅ Status em tempo real de todas as operações
-- ✅ Ambas funcionalidades podem executar simultaneamente
+- **Tecla F9 para PARAR todas as ações**
+- Interface moderna com abas e tema dark
+- Status em tempo real
+- Mouse e teclado podem rodar simultaneamente
+- Bilíngue (pt-BR / en-US)
+- **Verificação automática de atualizações** ao iniciar
 
-## 📋 Requisitos
+---
 
-- Python 3.7+
-- customtkinter
-- pynput
+## 📦 Instalação
 
-## 🔧 Instalação
+### Opção A — Usuário final (recomendado)
 
-1. Clone ou baixe este repositório
+1. Baixe o instalador **`AutoClicker-Setup.exe`** na
+   [página de Releases](https://github.com/ezsouza/auto-input/releases/latest).
+2. Execute o instalador. O assistente permite:
+   - **Escolher a pasta de instalação**;
+   - Instalar **só para você** (sem admin) ou **para todos** (com admin);
+   - Criar **atalhos na Área de Trabalho e/ou Menu Iniciar**.
+3. Abra o app pelo atalho criado.
 
-2. Instale as dependências:
+> **Desinstalação:** _Configurações → Aplicativos_ (ou _Painel de Controle →
+> Programas e Recursos_) → **Auto Clicker e Macro Keyboard** → Desinstalar.
+
+### Opção B — A partir do código (desenvolvedores)
+
+Requer **Python 3.10+**.
+
 ```bash
+git clone https://github.com/ezsouza/auto-input.git
+cd auto-input
+python -m venv venv
+venv\Scripts\activate          # Windows (PowerShell/CMD)
 pip install -r requirements.txt
-```
-
-## ▶️ Como Usar
-
-### Executar a aplicação:
-```bash
 python main.py
 ```
 
-### 🖱️ Auto Click (Aba Mouse):
-1. Configure o intervalo entre cliques
-2. Escolha o botão do mouse (Esquerdo/Direito/Meio)
-3. Selecione o tipo de clique (Simples/Duplo)
-4. Defina o número de repetições (0 = infinito)
-5. Clique em "▶ Iniciar Auto Click"
-6. Pressione **F9** para parar a qualquer momento
+---
 
-### ⌨️ Auto Keyboard (Aba Teclado):
-1. Clique em "🎯 Adicionar Tecla"
-2. Pressione a tecla que deseja adicionar
-3. Repita para adicionar mais teclas à sequência
-4. Configure o intervalo entre as teclas
-5. (Opcional) Ative "Segurar tecla pressionada" e defina a duração
-6. Defina o número de repetições (0 = infinito)
-7. Clique em "▶ Executar Sequência"
-8. Pressione **F9** para parar a qualquer momento
+## 🔄 Atualizações automáticas
+
+Ao iniciar, o app consulta a última versão publicada em
+[GitHub Releases](https://github.com/ezsouza/auto-input/releases). Se houver
+uma versão mais nova, um aviso pergunta se deseja abrir a página de download.
+
+A checagem roda em segundo plano, falha silenciosamente sem internet e pode
+ser desativada em [`version.py`](version.py) (`UPDATE_CHECK_ENABLED = False`).
+
+---
+
+## ▶️ Como usar
+
+**Auto Click (aba Mouse):** configure intervalo, botão, tipo de clique e
+repetições → **▶ Iniciar**. Pressione **F9** para parar.
+
+**Auto Keyboard (aba Teclado):** adicione teclas por captura, defina intervalo
+e (opcional) "segurar tecla" + duração e repetições → **▶ Executar**.
+Pressione **F9** para parar.
 
 ## ⚠️ Importante
 
-- **Tecla de Emergência**: Pressione **F9** a qualquer momento para parar TODAS as ações
-- Use com responsabilidade
-- Alguns jogos e aplicações podem detectar automação
-- Mantenha o controle sempre acessível
+- **Tecla de emergência:** **F9** para parar TODAS as ações a qualquer momento.
+- Use com responsabilidade. Alguns jogos/aplicações detectam automação.
+
+---
 
 ## 🏗️ Arquitetura
 
 ```
-auto-click/
+auto-input/
+├── main.py                  # Entry point (tema + inicialização)
+├── version.py               # Versão e config de atualização
+├── requirements.txt
+├── translations.json        # Traduções pt-BR / en-US
 │
-├── main.py              # Aplicação principal com interface gráfica
-├── requirements.txt     # Dependências do projeto
-└── README.md           # Documentação
+├── core/                    # Lógica de automação
+│   ├── auto_clicker.py
+│   ├── auto_keyboard.py
+│   ├── window_manager.py
+│   └── updater.py           # Verificação de atualizações (GitHub Releases)
+│
+├── gui/                     # Interface (CustomTkinter)
+│   ├── main_window.py
+│   ├── mouse_tab.py · keyboard_tab.py
+│   ├── menu_bar.py · dialogs.py
+│   ├── window_selector.py · documentation_window.py
+│
+├── config/                  # Configurações (idioma, menus)
+├── themes/                  # Tema modern_dark.json
+│
+└── packaging/               # Build do instalador (.exe) — ver packaging/README.md
+    ├── assets/app.ico · app.png
+    ├── AutoClicker.spec     # PyInstaller
+    ├── installer.iss        # Inno Setup
+    ├── version_info.txt
+    └── build.ps1
 ```
 
-### Componentes:
+## 🛠️ Gerar o instalador
 
-1. **AutoClickerApp**: moderna (CustomTkinter) com abas
-   - Controle de mouse (pynput.mouse)
-   - Controle de teclado (pynput.keyboard)
-   - Threading para operações assíncronas
+Veja [`packaging/README.md`](packaging/README.md). Resumo:
 
-2. **Interface com Abas**:
-   - `create_mouse_tab()`: Aba de Auto Click do mouse
-   - `create_keyboard_tab()`: Aba de Auto Keyboard
-   - Tema dark com botões arredondados (border-radius: 10-15px)
-   - Design moderno e responsivo
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1
+```
 
-3. **Funcionalidades de Mouse**:
-   - `auto_click()`: Loop de cliques automáticos
-   - Controle de botões, intervalos e repetições
-   
-4. **Funcionalidades de Teclado**:
-   - `start_key_capture()`: Captura de teclas individuais
-   - `auto_keyboard_press()`: Execução de sequências
-   - Opção de segurar tecla pressionada
-   - Listener global para captura de teclas
+Gera o app com PyInstaller, compila o instalador com Inno Setup e copia a
+última versão para `AutoClicker-Setup.exe` na raiz.
 
-5. **Sistema de Parada**:
-   -CustomTkinter**: Interface gráfica moderna com tema dark
-- **pynput**: Controle de mouse e teclado (MouseController, KeyboardController, Listener)
-- **threading**: Operações assíncronas e não-bloqueanteções simultânea
-   - Thread-safe para múltiplas operações
+## 🛠️ Tecnologias
 
-## 🛠️ Tecnologias Utilizadas
-
-- **Python 3**: Linguagem principal
-- **tkinter**: Interface gráfica
-- **pynput**: Controle de mouse e teclado
-- **threading**: Operações assíncronas
+- **Python 3** · **CustomTkinter** (UI) · **pynput** (mouse/teclado) ·
+  **PyGetWindow** + **pywin32** (janelas) · **Pillow** (imagens)
+- **PyInstaller** (empacotamento) · **Inno Setup** (instalador)
 
 ## 📝 Licença
 
-Projeto livre para uso educacional e pessoal.
+Distribuído sob a licença **MIT** — veja [`LICENSE`](LICENSE).
+Componentes de terceiros em [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
