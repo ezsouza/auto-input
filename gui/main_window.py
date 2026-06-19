@@ -11,6 +11,8 @@ from .keyboard_tab import KeyboardTab
 from .menu_bar import MenuBar
 from .dialogs import Dialogs
 from .documentation_window import DocumentationWindow
+from core import updater
+from version import UPDATE_CHECK_ENABLED
 
 
 class AutoClickerApp:
@@ -57,17 +59,25 @@ class AutoClickerApp:
         
         # Carregar último estado
         self.root.after(100, self.load_last_state)
-    
+
+        # Verificar atualizações ao iniciar (em background, sem travar a UI)
+        if UPDATE_CHECK_ENABLED:
+            self.root.after(2500, self.check_for_updates)
+
+    def check_for_updates(self):
+        """Checa por novas versões no GitHub e avisa o usuário, se houver."""
+        updater.check_async(self.root, language=self.current_language)
+
     def setup_window(self):
         """Configura a janela principal"""
         self.root.title(self.translations["app_title"])
         self.root.geometry("900x720")
-        
+
         # Aplicar tema
         theme_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "themes", "modern_dark.json")
         if os.path.exists(theme_path):
             ctk.set_default_color_theme(theme_path)
-        
+
         # Centralizar
         self.root.update_idletasks()
         width = 900
