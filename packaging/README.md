@@ -45,13 +45,33 @@ Saídas:
 
 Recompilar só o instalador (sem reempacotar o app): adicione `-SkipBuild`.
 
+## Assinatura para distribuição no Windows
+
+O Controle Inteligente de Aplicativos avalia também o executável instalado e
+as bibliotecas que ele carrega. Para distribuir pelo GitHub, use um certificado
+de assinatura de código de uma autoridade confiável pelo Windows. O comando
+abaixo usa o certificado e a chave privada disponíveis em
+`Cert:\CurrentUser\My`. Execute em um terminal com o `signtool.exe` do Windows SDK
+no PATH e substitua o texto entre aspas pela impressão digital do certificado.
+
+```powershell
+.\packaging\build.ps1 -SigningThumbprint "IMPRESSAO_DIGITAL_DE_40_CARACTERES"
+```
+
+O build preserva assinaturas válidas dos fornecedores, assina os arquivos
+`.exe`, `.dll` e `.pyd` sem assinatura e verifica os arquivos recém-assinados.
+O Inno Setup assina o instalador, suas cópias temporárias e o desinstalador.
+A assinatura usa SHA-256 e carimbo de tempo. O build sem o parâmetro gera um
+instalador local de teste que pode ser bloqueado pelo Windows.
+[Orientação da Microsoft sobre assinatura para o Controle Inteligente de Aplicativos](https://learn.microsoft.com/windows/apps/develop/smart-app-control/code-signing-for-smart-app-control)
+
 ## Publicar uma atualização
 
 O app verifica atualizações via **GitHub Releases** ao iniciar
 (ver [`../core/updater.py`](../core/updater.py)). Para lançar uma nova versão:
 
 1. Atualize `__version__` em [`../version.py`](../version.py) (e `version_info.txt`).
-2. Rode `build.ps1`.
+2. Gere o instalador com `build.ps1 -SigningThumbprint` e a impressão digital do certificado.
 3. Crie uma **Release** em `github.com/ezsouza/auto-input` com a tag
    `v<versão>` e anexe o `AutoClicker-Setup-<versão>.exe`.
 

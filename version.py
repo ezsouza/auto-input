@@ -10,7 +10,7 @@ Ao lancar uma nova versao, atualize APENAS __version__ aqui e crie uma
 Release no GitHub com o mesmo numero (ex.: tag "v1.1.0").
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 # Repositorio usado para checar atualizacoes (GitHub Releases API).
 GITHUB_OWNER = "ezsouza"

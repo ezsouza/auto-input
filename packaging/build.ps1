@@ -22,7 +22,9 @@
 #>
 [CmdletBinding()]
 param(
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [ValidatePattern('^[a-fA-F0-9]{40}$')]
+    [string]$SigningThumbprint
 )
 
 $ErrorActionPreference = "Stop"
@@ -40,6 +42,18 @@ $verMatch = Select-String -Path (Join-Path $Root "version.py") -Pattern '__versi
 if ($verMatch) { $Version = $verMatch.Matches[0].Groups[1].Value }
 Write-Host "==> Versao: $Version" -ForegroundColor Cyan
 
+$InnoArgs = @("/DMyAppVersion=$Version")
+if ($SigningThumbprint) {
+    $cert = Get-Item -LiteralPath "Cert:\CurrentUser\My\$SigningThumbprint" -ErrorAction Stop
+    if (-not $cert.HasPrivateKey) { throw "O certificado precisa de chave privada." }
+    $SignTool = (Get-Command signtool.exe -ErrorAction Stop).Source
+    $TimestampUrl = 'http://timestamp.digicert.com'
+    $SignArgs = @('sign', '/sha1', $SigningThumbprint, '/fd', 'SHA256', '/tr', $TimestampUrl, '/td', 'SHA256')
+    # $q e $f sao substituidos pelo Inno Setup na hora de assinar.
+    $InnoArgs += '/DSignRelease'
+    $InnoArgs += '/Srelease=$q' + $SignTool + '$q ' + ($SignArgs -join ' ') + ' $f'
+}
+
 # --- Resolver o Python (prefere a venv do projeto) ---
 $Py = Join-Path $Root "venv\Scripts\python.exe"
 if (-not (Test-Path $Py)) {
@@ -52,8 +66,11 @@ if (-not $SkipBuild) {
     # --- Dependencias de build ---
     Write-Host "==> Instalando dependencias (requirements + pyinstaller)..." -ForegroundColor Cyan
     & $Py -m pip install --upgrade pip
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao preparar pip." }
     & $Py -m pip install -r (Join-Path $Root "requirements.txt")
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar dependencias." }
     & $Py -m pip install pyinstaller
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar PyInstaller." }
 
     if (-not (Test-Path (Join-Path $Packaging "assets\app.ico"))) {
         throw "Icone ausente: packaging\assets\app.ico"
@@ -92,16 +109,37 @@ if (-not $Iscc) {
 }
 Write-Host "==> Inno Setup: $Iscc" -ForegroundColor Cyan
 
-# Passa a versao para o instalador (override do #define)
-& $Iscc "/DMyAppVersion=$Version" (Join-Path $Packaging "installer.iss")
+$AppDir = Join-Path $Root "dist\AutoClicker"
+if (-not (Test-Path (Join-Path $AppDir "AutoClicker.exe") -PathType Leaf)) {
+    throw "Aplicativo ausente em $AppDir"
+}
+if ($SigningThumbprint) {
+    $binaries = Get-ChildItem -LiteralPath $AppDir -Recurse -File |
+        Where-Object { $_.Extension -in '.exe', '.dll', '.pyd' }
+    foreach ($binary in $binaries) {
+        $signature = Get-AuthenticodeSignature -LiteralPath $binary.FullName
+        if ($signature.Status -eq 'Valid') { continue }
+        if ($signature.Status -ne 'NotSigned') {
+            throw "Assinatura invalida em $($binary.FullName): $($signature.Status)"
+        }
+        & $SignTool @SignArgs $binary.FullName
+        if ($LASTEXITCODE -ne 0) { throw "Falha ao assinar $($binary.FullName)" }
+        & $SignTool verify /pa $binary.FullName
+        if ($LASTEXITCODE -ne 0) { throw "Falha ao verificar $($binary.FullName)" }
+    }
+}
+
+& $Iscc @InnoArgs (Join-Path $Packaging "installer.iss")
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup falhou (exit $LASTEXITCODE)" }
 
 $Output = Join-Path $Packaging "output"
 $SetupExe = Join-Path $Output "AutoClicker-Setup-$Version.exe"
 if (-not (Test-Path $SetupExe)) {
-    # fallback: pega o .exe mais recente em Output
-    $SetupExe = Get-ChildItem $Output -Filter *.exe |
-        Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+    throw "Instalador nao gerado: $SetupExe"
+}
+if ($SigningThumbprint) {
+    & $SignTool verify /pa $SetupExe
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao verificar $SetupExe" }
 }
 
 # --- Copia a ultima versao para a raiz do projeto ---

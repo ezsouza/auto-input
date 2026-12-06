@@ -22,6 +22,10 @@
 #define MyAppExeName "AutoClicker.exe"
 
 [Setup]
+#ifdef SignRelease
+SignTool=release
+SignedUninstaller=yes
+#endif
 ; AppId identifica o produto de forma unica (NAO mude entre versoes -> permite upgrade/uninstall)
 AppId={{B7A4F3C2-9E1D-4C8A-A6F2-5D3E1A9C7B40}
 AppName={#MyAppName}
