@@ -79,8 +79,13 @@ ser desativada em [`version.py`](version.py) (`UPDATE_CHECK_ENABLED = False`).
 
 ## ▶️ Como usar
 
-**Auto Click (aba Mouse):** configure intervalo, botão, tipo de clique e
-repetições → **▶ Iniciar**. Pressione **F9** para parar.
+Na aba **Auto Click**, ajuste o tempo entre cliques, escolha o botão e o tipo
+de clique. Para fazer **10 cliques, esperar 10 segundos e repetir**, digite
+**10** em **Cliques**, marque **Repetir lote até parar**, informe **10** em
+**Pausa entre lotes (s)** e clique em **Iniciar**. A pausa começa após o
+último clique do lote. **Parar** ou **F9** interrompe inclusive a espera.
+Com a repetição desmarcada, o lote roda uma vez. A quantidade **0** mantém
+os cliques contínuos.
 
 **Auto Keyboard (aba Teclado):** adicione teclas por captura, defina intervalo
 e (opcional) "segurar tecla" + duração e repetições → **▶ Executar**.

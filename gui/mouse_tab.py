@@ -1,4 +1,6 @@
 import customtkinter as ctk
+from tkinter import messagebox
+from threading import TIMEOUT_MAX
 
 
 class MouseTab:
@@ -194,6 +196,26 @@ class MouseTab:
         )
         self.click_count.insert(0, "0")
         self.click_count.pack(side="left")
+
+        self.repeat_batches = ctk.CTkCheckBox(
+            settings_content, text=self.translations["click_settings"]["repeat_batches"],
+            command=self._update_batch_controls
+        )
+        self.repeat_batches.pack(anchor="w", pady=5)
+
+        pause_row = ctk.CTkFrame(settings_content, fg_color="transparent")
+        pause_row.pack(fill="x", pady=5)
+        ctk.CTkLabel(
+            pause_row, text=self.translations["click_settings"]["batch_pause"],
+            font=ctk.CTkFont(size=12, weight="bold")
+        ).pack(side="left", padx=(0, 10))
+        self.batch_pause = ctk.CTkEntry(pause_row, width=120)
+        self.batch_pause.insert(0, "10")
+        self.batch_pause.pack(side="left")
+        self._update_batch_controls()
+
+    def _update_batch_controls(self):
+        self.batch_pause.configure(state="normal" if self.repeat_batches.get() else "disabled")
     
     def _create_controls_section(self, parent):
         """Cria a seção de controles"""
@@ -264,9 +286,29 @@ class MouseTab:
             interval = self.click_interval.get()
             button = self._get_button_key(self.mouse_button.get())
             click_type = self._get_type_key(self.click_type.get())
-            count = int(self.click_count.get() or "0")
-            
-            success = self.auto_clicker.start(interval, button, click_type, count, self.selected_window)
+            repeating = self.repeat_batches.get()
+            try:
+                count = int(self.click_count.get() or "0")
+                if count < 0 or (repeating and count == 0):
+                    raise ValueError
+            except ValueError:
+                key = "invalid_batch_count" if repeating else "invalid_count"
+                messagebox.showerror(self.translations["dialog_titles"]["error"],
+                                     self.translations["click_settings"][key], parent=self.parent)
+                return
+            pause = None
+            if repeating:
+                try:
+                    pause = float(self.batch_pause.get().replace(",", "."))
+                    if not 0 < pause <= TIMEOUT_MAX:
+                        raise ValueError
+                except ValueError:
+                    messagebox.showerror(self.translations["dialog_titles"]["error"],
+                                         self.translations["click_settings"]["invalid_pause"], parent=self.parent)
+                    return
+
+            success = self.auto_clicker.start(interval, button, click_type, count,
+                                              self.selected_window, batch_pause=pause)
             
             if success:
                 self.btn_click.configure(text=self.translations["controls"]["pause"], state="disabled")
@@ -295,12 +337,7 @@ class MouseTab:
     
     def clear_settings(self):
         """Limpa todas as configurações"""
-        self.click_interval.set(1.0)
-        self.mouse_button.set(self.translations["click_settings"]["button_left"])
-        self.click_type.set(self.translations["click_settings"]["type_single"])
-        self.click_count.delete(0, "end")
-        self.click_count.insert(0, "0")
-        self.update_interval_label(1.0)
+        self.set_config({})
         self.selected_window = None
         self.window_selector_label.configure(text=self.translations["target_window"]["any_window"])
     
@@ -344,7 +381,9 @@ class MouseTab:
             "interval": self.click_interval.get(),
             "button": self._get_button_key(self.mouse_button.get()),
             "click_type": self._get_type_key(self.click_type.get()),
-            "repeat": self.click_count.get()
+            "repeat": self.click_count.get(),
+            "repeat_batches": bool(self.repeat_batches.get()),
+            "batch_pause": self.batch_pause.get()
         }
     
     def set_config(self, config):
@@ -361,4 +400,12 @@ class MouseTab:
         
         self.click_count.delete(0, "end")
         self.click_count.insert(0, config.get("repeat", "0"))
+        if config.get("repeat_batches") is True:
+            self.repeat_batches.select()
+        else:
+            self.repeat_batches.deselect()
+        self.batch_pause.configure(state="normal")
+        self.batch_pause.delete(0, "end")
+        self.batch_pause.insert(0, config.get("batch_pause", "10"))
+        self._update_batch_controls()
         self.update_interval_label(self.click_interval.get())

@@ -15,34 +15,42 @@ class AutoClicker:
     def __init__(self, window_manager):
         self.window_manager = window_manager
         self.mouse_controller = MouseController()
-        self.is_clicking = False
         self.click_thread = None
-        self.selected_window = None
+        self._stop_event = threading.Event()
+        self._lock = threading.Lock()
+
+    @property
+    def is_clicking(self):
+        return self.click_thread is not None and self.click_thread.is_alive()
         
-    def start(self, interval, button, click_type, count, target_window=None):
+    def start(self, interval, button, click_type, count, target_window=None, *, batch_pause=None):
         """Inicia o auto clicker"""
-        if self.is_clicking:
-            return False
-        
-        self.selected_window = target_window
-        self.is_clicking = True
-        self.click_thread = threading.Thread(
-            target=self._auto_click_loop,
-            args=(interval, button, click_type, count),
-            daemon=True
-        )
-        self.click_thread.start()
-        return True
+        if count < 0 or (batch_pause is not None and
+                         (count == 0 or not 0 < batch_pause <= threading.TIMEOUT_MAX)):
+            raise ValueError("Invalid click batch")
+        with self._lock:
+            if self.is_clicking:
+                return False
+            self._stop_event.clear()
+            self.click_thread = threading.Thread(
+                target=self._auto_click_loop,
+                args=(interval, button, click_type, count, target_window, batch_pause),
+                daemon=True
+            )
+            self.click_thread.start()
+            return True
     
     def stop(self):
         """Para o auto clicker"""
-        self.is_clicking = False
-        if self.click_thread:
-            self.click_thread.join(timeout=1.0)
+        with self._lock:
+            self._stop_event.set()
+            thread = self.click_thread
+        if thread:
+            thread.join(timeout=1.0)
     
-    def _auto_click_loop(self, interval, button, click_type, count):
+    def _auto_click_loop(self, interval, button, click_type, count, target_window, batch_pause):
         """Loop principal do auto clicker"""
-        hwnd = self.window_manager.get_window_hwnd(self.selected_window)
+        hwnd = self.window_manager.get_window_hwnd(target_window)
         clicks = 2 if click_type == "double" else 1
         
         button_map = {
@@ -53,17 +61,17 @@ class AutoClicker:
         mouse_button = button_map.get(button, Button.left)
         
         executed = 0
-        while self.is_clicking:
-            if count > 0 and executed >= count:
-                break
-            
-            if self.window_manager.is_window_active(self.selected_window):
+        while not self._stop_event.is_set():
+            delay = interval
+            if self.window_manager.is_window_active(target_window):
                 self._send_click(hwnd, mouse_button, clicks)
                 executed += 1
-            
-            time.sleep(interval)
-        
-        self.is_clicking = False
+                if executed == count:
+                    if batch_pause is None:
+                        return
+                    executed = 0
+                    delay = batch_pause
+            self._stop_event.wait(delay)
     
     def _send_click(self, hwnd, button, click_type):
         """Envia clique para a janela"""

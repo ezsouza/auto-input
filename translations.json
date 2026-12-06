@@ -62,10 +62,15 @@
     },
     "click_settings": {
       "title": "Click Settings",
-      "interval": "Interval",
+      "interval": "Between clicks",
       "button": "Button",
       "type": "Type",
-      "repeat": "Repeat",
+      "repeat": "Clicks (0 = continuous)",
+      "repeat_batches": "Repeat batch until stopped",
+      "batch_pause": "Pause between batches (s)",
+      "invalid_count": "Enter a whole number of clicks, or 0 for continuous clicking.",
+      "invalid_batch_count": "Enter at least one click per batch as a whole number.",
+      "invalid_pause": "Enter a valid pause greater than zero in seconds.",
       "button_left": "Left",
       "button_right": "Right",
       "button_middle": "Middle",
@@ -233,7 +238,7 @@
                 "3. Adjust the interval slider to set click speed",
                 "4. Choose mouse button (Left, Right, or Middle)",
                 "5. Select click type (Single or Double)",
-                "6. Set repeat count (0 for infinite)",
+                "6. Set the click count (0 for continuous clicking). To repeat 10 clicks every batch, enter 10, enable 'Repeat batch until stopped' and set the pause between batches in seconds.",
                 "7. Click 'Start' to begin automation",
                 "8. Press 'Stop' or F9 to stop"
               ]
@@ -433,10 +438,15 @@
     },
     "click_settings": {
       "title": "Configurações de Clique",
-      "interval": "Intervalo",
+      "interval": "Entre cliques",
       "button": "Botão",
       "type": "Tipo",
-      "repeat": "Repetir",
+      "repeat": "Cliques (0 = contínuo)",
+      "repeat_batches": "Repetir lote até parar",
+      "batch_pause": "Pausa entre lotes (s)",
+      "invalid_count": "Informe um número inteiro de cliques ou 0 para clicar continuamente.",
+      "invalid_batch_count": "Informe um número inteiro de pelo menos 1 clique por lote.",
+      "invalid_pause": "Informe uma pausa válida em segundos, maior que zero.",
       "button_left": "Esquerdo",
       "button_right": "Direito",
       "button_middle": "Meio",
@@ -604,7 +614,7 @@
                 "3. Ajuste o controle deslizante de intervalo para definir a velocidade de clique",
                 "4. Escolha o botão do mouse (Esquerdo, Direito ou Meio)",
                 "5. Selecione o tipo de clique (Simples ou Duplo)",
-                "6. Defina a contagem de repetições (0 para infinito)",
+                "6. Defina a quantidade de cliques (0 para contínuo). Para repetir 10 cliques por lote, digite 10, marque 'Repetir lote até parar' e ajuste a pausa entre lotes em segundos.",
                 "7. Clique em 'Iniciar' para começar a automação",
                 "8. Pressione 'Parar' ou F9 para parar"
               ]
