@@ -1,38 +1,53 @@
-"""
-Auto Clicker e Macro Keyboard
-Entry point da aplicação
-"""
-import customtkinter as ctk
-import os
+"""AutoInput Studio — Windows desktop entry point."""
 import sys
-from gui import AutoClickerApp
+from pathlib import Path
 
 
 def _base_dir():
-    """Diretorio base dos recursos (funciona em dev e no .exe do PyInstaller)."""
-    if getattr(sys, "frozen", False):
-        # PyInstaller: recursos ficam em _MEIPASS (onefile) ou _internal (onedir)
-        return getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
-    return os.path.dirname(os.path.abspath(__file__))
+    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 
 
-# Configurar tema e modo de cor
-ctk.set_appearance_mode("dark")
+def restrict_navigation(window):
+    # Only the bundled document may access the native automation bridge.
+    control = window.native.webview
+    control.AllowExternalDrop = False
 
-# Carregar tema customizado
-theme_path = os.path.join(_base_dir(), "themes", "modern_dark.json")
-if os.path.exists(theme_path):
-    ctk.set_default_color_theme(theme_path)
-else:
-    ctk.set_default_color_theme("blue")
+    initial_document = True
+
+    def local_document_only(sender, event):
+        nonlocal initial_document
+        uri = str(event.Uri)
+        if initial_document and (uri == "about:blank" or uri.startswith("data:text/html;")):
+            initial_document = False
+        else:
+            event.Cancel = True
+
+    control.NavigationStarting += local_document_only
 
 
 def main():
-    """Função principal que inicializa a aplicação"""
-    root = ctk.CTk()
-    app = AutoClickerApp(root)
-    root.protocol("WM_DELETE_WINDOW", app.on_closing)
-    root.mainloop()
+    if sys.argv[1:2] == ["--pick-area"]:
+        import ctypes
+        from desktop.picker import run_picker
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(-4)
+        run_picker(sys.argv[2])
+        return
+
+    import webview
+    from desktop.api import DesktopAPI
+    html = _base_dir() / "frontend/dist/index.html"
+    if not html.is_file():
+        raise SystemExit("Compile a interface com npm --prefix frontend ci e npm --prefix frontend run build.")
+    api = DesktopAPI()
+    webview.settings["ALLOW_FILE_URLS"] = False
+    window = webview.create_window("AutoInput Studio", html=html.read_text("utf-8"), js_api=api,
+                                   width=1180, height=820, min_size=(740, 540), background_color="#f5f6f2")
+    window.events.before_show += restrict_navigation
+    api._monitor._attach(window, html.with_name("monitor.html").read_text("utf-8"), restrict_navigation)
+    api._bind(window)
+    window.events.closed += api._close
+    icon = _base_dir() / ("assets/app.ico" if getattr(sys, "frozen", False) else "packaging/assets/app.ico")
+    webview.start(gui="edgechromium", icon=str(icon))
 
 
 if __name__ == "__main__":

@@ -3,9 +3,11 @@ Auto Keyboard - Funcionalidade de pressionamento automático de teclas
 Gerencia a lógica de automação de teclado
 """
 import threading
+from core.input_history import InputHistory
 import time
-import ctypes
-from pynput.keyboard import Key, Controller as KeyboardController
+import pywintypes
+import win32gui
+from pynput.keyboard import Controller as KeyboardController, Key, KeyCode
 import win32api
 import win32con
 
@@ -18,8 +20,12 @@ class AutoKeyboard:
         self.keyboard_controller = KeyboardController()
         self.is_running = False
         self.keyboard_thread = None
-        self.selected_window = None
+        self._stop_event = threading.Event()
         self.keys_sequence = []
+        self.history = InputHistory()
+        self.target = None
+        self.status = "idle"
+        self.sequences = 0
         
     def set_keys_sequence(self, keys_list):
         """Define a sequência de teclas a serem pressionadas"""
@@ -27,14 +33,18 @@ class AutoKeyboard:
     
     def start(self, interval, count, use_custom_press=False, press_duration=0, target_window=None):
         """Inicia o auto keyboard"""
-        if self.is_running or not self.keys_sequence:
+        if self.is_running or (self.keyboard_thread and self.keyboard_thread.is_alive()) or not self.keys_sequence:
             return False
         
-        self.selected_window = target_window
+        self._stop_event.clear()
+        self.history.reset()
+        self.target = target_window
+        self.status = "running"
+        self.sequences = 0
         self.is_running = True
         self.keyboard_thread = threading.Thread(
             target=self._auto_keyboard_loop,
-            args=(interval, count, use_custom_press, press_duration),
+            args=(interval, count, use_custom_press, press_duration, target_window),
             daemon=True
         )
         self.keyboard_thread.start()
@@ -42,58 +52,60 @@ class AutoKeyboard:
     
     def stop(self):
         """Para o auto keyboard"""
+        self._stop_event.set()
         self.is_running = False
-        if self.keyboard_thread:
+        if self.keyboard_thread and self.keyboard_thread.ident is not None:
             self.keyboard_thread.join(timeout=1.0)
     
-    def _auto_keyboard_loop(self, interval, count, use_custom_press, press_duration):
-        """Loop principal do auto keyboard"""
-        hwnd = self.window_manager.get_window_hwnd(self.selected_window)
-        press_time = press_duration if use_custom_press else 0
-        
-        executed = 0
-        while self.is_running:
-            if count > 0 and executed >= count:
-                break
-            
-            if self.window_manager.is_window_active(self.selected_window):
-                for key in self.keys_sequence:
-                    if not self.is_running:
-                        break
-                    
-                    if not self.window_manager.is_window_active(self.selected_window):
-                        break
-                    
-                    self._send_key(hwnd, key, press_time)
-                    time.sleep(interval)
-                
-                executed += 1
-            else:
-                time.sleep(0.1)
-        
-        self.is_running = False
-    
-    def _send_key(self, hwnd, key, press_duration):
-        """Envia tecla para a janela"""
-        if hwnd is None:
-            self._press_key_default(key, press_duration)
-            return
-        
+    def _auto_keyboard_loop(self, interval, count, use_custom_press, press_duration, target):
+        keys = tuple(self.keys_sequence)
+        duration = press_duration if use_custom_press else 0
+        completed = index = 0
         try:
-            self.window_manager.focus_window(hwnd)
-            
-            vk_code = self._get_virtual_key_code(key)
-            
-            if vk_code is not None:
-                success = self._send_key_with_sendinput(vk_code, press_duration)
-                
-                if not success:
-                    self._press_key_default(key, press_duration)
-            else:
-                self._press_key_default(key, press_duration)
-        except Exception as e:
-            self._press_key_default(key, press_duration)
-    
+            while not self._stop_event.is_set() and (count == 0 or completed < count):
+                if target is not None and not self.window_manager.get_window_hwnd(target):
+                    self.status = "target_missing"
+                    break
+                if not self.window_manager.is_window_active(target):
+                    self.status = "waiting_focus"
+                    self._stop_event.wait(0.1)
+                    continue
+                if target is None:
+                    sent = self._press_key_default(keys[index], duration)
+                else:
+                    sent = self._send_target_key(target, keys[index], duration)
+                if not sent:
+                    self.status = "send_failed"
+                    self._stop_event.wait(interval)
+                    continue
+                self.status = "running"
+                self.history.record()
+                index += 1
+                if index == len(keys):
+                    index = 0
+                    completed += 1
+                    self.sequences = completed
+                self._stop_event.wait(interval)
+        finally:
+            self.is_running = False
+
+    def _send_target_key(self, target, key, duration):
+        hwnd = self.window_manager.get_window_hwnd(target)
+        vk = self._get_virtual_key_code(key)
+        if not hwnd or vk is None or not self.window_manager.is_window_active(target):
+            return False
+        scan = win32api.MapVirtualKey(vk, 0)
+        flags = 1 | (scan << 16)
+        try:
+            win32gui.SendMessageTimeout(hwnd, win32con.WM_KEYDOWN, vk, flags, win32con.SMTO_ABORTIFHUNG, 150)
+            self._stop_event.wait(duration or 0.01)
+            if not self.window_manager.get_window_hwnd(target):
+                return False
+            win32gui.SendMessageTimeout(hwnd, win32con.WM_KEYUP, vk, flags | (3 << 30), win32con.SMTO_ABORTIFHUNG, 150)
+            return True
+        except (OSError, pywintypes.error):
+            return False
+
     def _press_key_default(self, key, press_duration):
         """Método padrão para pressionar tecla usando pynput"""
         try:
@@ -103,7 +115,7 @@ class AutoKeyboard:
                 self.keyboard_controller.press(key)
             
             if press_duration > 0:
-                time.sleep(press_duration)
+                self._stop_event.wait(press_duration)
             else:
                 time.sleep(0.01)
             
@@ -111,109 +123,49 @@ class AutoKeyboard:
                 self.keyboard_controller.release(key.char)
             else:
                 self.keyboard_controller.release(key)
-        except:
-            pass
+            return True
+        except (OSError, ValueError, pywintypes.error):
+            return False
     
     def _get_virtual_key_code(self, key):
         """Obtém o código virtual da tecla"""
-        vk_code = None
-        
-        if hasattr(key, 'char') and key.char:
-            char_upper = key.char.upper()
-            vk_code = win32api.VkKeyScan(char_upper)
-            if vk_code == -1:
-                vk_code = ord(char_upper)
-        elif hasattr(key, 'vk'):
-            vk_code = key.vk
-        else:
-            key_map = {
-                Key.space: win32con.VK_SPACE,
-                Key.enter: win32con.VK_RETURN,
-                Key.tab: win32con.VK_TAB,
-                Key.backspace: win32con.VK_BACK,
-                Key.esc: win32con.VK_ESCAPE,
-                Key.shift: win32con.VK_SHIFT,
-                Key.ctrl: win32con.VK_CONTROL,
-                Key.alt: win32con.VK_MENU,
-                Key.up: win32con.VK_UP,
-                Key.down: win32con.VK_DOWN,
-                Key.left: win32con.VK_LEFT,
-                Key.right: win32con.VK_RIGHT,
-            }
-            vk_code = key_map.get(key)
-        
-        if vk_code is not None:
-            vk_code = vk_code & 0xFF
-        
-        return vk_code
-    
-    def _send_key_with_sendinput(self, vk_code, press_duration):
-        """Envia tecla usando SendInput (funciona em jogos)"""
-        try:
-            PUL = ctypes.POINTER(ctypes.c_ulong)
-            
-            class KeyBdInput(ctypes.Structure):
-                _fields_ = [("wVk", ctypes.c_ushort),
-                           ("wScan", ctypes.c_ushort),
-                           ("dwFlags", ctypes.c_ulong),
-                           ("time", ctypes.c_ulong),
-                           ("dwExtraInfo", PUL)]
-            
-            class HardwareInput(ctypes.Structure):
-                _fields_ = [("uMsg", ctypes.c_ulong),
-                           ("wParamL", ctypes.c_short),
-                           ("wParamH", ctypes.c_ushort)]
-            
-            class MouseInput(ctypes.Structure):
-                _fields_ = [("dx", ctypes.c_long),
-                           ("dy", ctypes.c_long),
-                           ("mouseData", ctypes.c_ulong),
-                           ("dwFlags", ctypes.c_ulong),
-                           ("time", ctypes.c_ulong),
-                           ("dwExtraInfo", PUL)]
-            
-            class Input_I(ctypes.Union):
-                _fields_ = [("ki", KeyBdInput),
-                           ("mi", MouseInput),
-                           ("hi", HardwareInput)]
-            
-            class Input(ctypes.Structure):
-                _fields_ = [("type", ctypes.c_ulong),
-                           ("ii", Input_I)]
-            
-            INPUT_KEYBOARD = 1
-            KEYEVENTF_KEYUP = 0x0002
-            
-            # Key down
-            extra = ctypes.c_ulong(0)
-            ii_ = Input_I()
-            ii_.ki = KeyBdInput(vk_code, 0, 0, 0, ctypes.pointer(extra))
-            x = Input(ctypes.c_ulong(INPUT_KEYBOARD), ii_)
-            ctypes.windll.user32.SendInput(1, ctypes.pointer(x), ctypes.sizeof(x))
-            
-            if press_duration > 0:
-                time.sleep(press_duration)
-            else:
-                time.sleep(0.01)
-            
-            # Key up
-            extra = ctypes.c_ulong(0)
-            ii_ = Input_I()
-            ii_.ki = KeyBdInput(vk_code, 0, KEYEVENTF_KEYUP, 0, ctypes.pointer(extra))
-            x = Input(ctypes.c_ulong(INPUT_KEYBOARD), ii_)
-            ctypes.windll.user32.SendInput(1, ctypes.pointer(x), ctypes.sizeof(x))
-            
-            return True
-        except:
-            return False
-    
+        code = getattr(key, "value", key)
+        if code.vk is not None:
+            return code.vk
+        if code.char:
+            vk = win32api.VkKeyScan(code.char)
+            if vk != -1:
+                return vk & 0xff
+        return None
+
+    @staticmethod
+    def encode_key(key):
+        if isinstance(key, Key):
+            return key.name
+        return {"char": key.char, "vk": key.vk, "is_dead": key.is_dead,
+                "_scan": key._scan, "_flags": key._flags}
+
+    @staticmethod
+    def decode_key(value):
+        # Older JSON configurations stored the display name of each key.
+        if isinstance(value, str):
+            if len(value) == 1:
+                return KeyCode.from_char(value)
+            name = value.removeprefix("Key.")
+            if name in Key.__members__:
+                return Key[name]
+            if name.startswith("<") and name.endswith(">") and name[1:-1].isdigit():
+                return KeyCode.from_vk(int(name[1:-1]))
+        if isinstance(value, dict):
+            char, vk = value.get("char"), value.get("vk")
+            if (char is None or isinstance(char, str) and len(char) == 1) and (
+                vk is None or type(vk) is int and 0 <= vk <= 255
+            ) and (vk is not None or char is not None):
+                return KeyCode(**value)
+        raise ValueError(f"Invalid saved key: {value!r}")
+
     @staticmethod
     def get_key_name(key):
-        """Retorna o nome da tecla para exibição"""
-        try:
-            if hasattr(key, 'char') and key.char:
-                return key.char
-            else:
-                return str(key).replace('Key.', '')
-        except:
-            return str(key)
+        if isinstance(key, Key):
+            return key.name
+        return key.char if key.char is not None else str(key)

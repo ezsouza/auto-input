@@ -2,30 +2,70 @@
 Window Manager - Gerenciamento de janelas do sistema
 Responsável por capturar, filtrar e manipular janelas
 """
+from dataclasses import dataclass
+from pathlib import PureWindowsPath
 import pygetwindow as gw
+import win32api
+import win32process
+import pywintypes
 import win32gui
 import win32con
-import win32ui
-from PIL import Image
+
+
+@dataclass(frozen=True)
+class WindowTarget:
+    hwnd: int
+    pid: int
+    title: str
+    executable: str
+
+    @property
+    def is_roblox(self):
+        exe = self.executable.casefold()
+        return exe == "robloxplayerbeta.exe" or (exe == "windows10universal.exe" and self.title.casefold() == "roblox")
+
+    def profile(self):
+        return {"title": self.title, "executable": self.executable}
+
+
+def process_path(pid):
+    process = win32api.OpenProcess(win32con.PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    try:
+        return win32process.GetModuleFileNameEx(process, 0)
+    finally:
+        process.Close()
 
 
 class WindowManager:
-    """Gerencia janelas do sistema operacional"""
-    
-    def __init__(self):
-        self.window_list = []
-    
     def get_all_windows(self):
-        """Retorna lista de todas as janelas disponíveis"""
-        try:
-            windows = gw.getAllWindows()
-            valid_windows = [w for w in windows if self.is_valid_window(w)]
-            valid_windows.sort(key=lambda w: w.title.lower())
-            return valid_windows
-        except Exception as e:
-            print(f"Erro ao carregar janelas: {e}")
-            return []
-    
+        windows = []
+        for window in gw.getAllWindows():
+            if not self.is_valid_window(window):
+                continue
+            try:
+                hwnd = window._hWnd
+                pid = win32process.GetWindowThreadProcessId(hwnd)[1]
+                name = ""
+                try:
+                    name = PureWindowsPath(process_path(pid)).name
+                except (OSError, pywintypes.error):
+                    pass
+                windows.append(WindowTarget(hwnd, pid, window.title, name))
+            except (OSError, pywintypes.error):
+                continue
+        return sorted(windows, key=lambda w: w.title.casefold())
+
+    def find_roblox(self):
+        players = [w for w in self.get_all_windows() if w.is_roblox]
+        return players[0] if len(players) == 1 else None
+
+    def restore_target(self, profile):
+        if profile is None:
+            return None
+        wanted = WindowTarget(0, 0, profile["title"], profile["executable"])
+        matches = [w for w in self.get_all_windows() if w.profile() == profile]
+        return matches[0] if len(matches) == 1 else wanted
+
     def is_valid_window(self, window):
         """Verifica se a janela é um aplicativo válido para exibir"""
         try:
@@ -69,7 +109,7 @@ class WindowManager:
             if ex_style & win32con.WS_EX_TOOLWINDOW:
                 return False
             
-            if not (style & win32con.WS_CAPTION):
+            if style & win32con.WS_CHILD:
                 return False
             
             if win32gui.GetParent(hwnd) != 0:
@@ -80,31 +120,21 @@ class WindowManager:
             return False
     
     def is_window_active(self, target_window):
-        """Verifica se a janela alvo existe"""
         if target_window is None:
             return True
-        
-        try:
-            all_windows = gw.getAllWindows()
-            for window in all_windows:
-                if window.title == target_window.title:
-                    return True
-        except:
-            pass
-        return False
-    
+        hwnd = self.get_window_hwnd(target_window)
+        return bool(hwnd and win32gui.GetForegroundWindow() == hwnd and not win32gui.IsIconic(hwnd))
+
     def get_window_hwnd(self, window):
-        """Obtém o handle (HWND) da janela"""
-        if window is None:
+        if window is None or not window.hwnd:
             return None
         try:
-            if hasattr(window, '_hWnd'):
-                return window._hWnd
-            hwnd = win32gui.FindWindow(None, window.title)
-            return hwnd if hwnd else None
-        except:
-            return None
-    
+            if win32gui.IsWindow(window.hwnd) and win32process.GetWindowThreadProcessId(window.hwnd)[1] == window.pid:
+                return window.hwnd
+        except (OSError, pywintypes.error):
+            pass
+        return None
+
     def focus_window(self, hwnd):
         """Foca na janela alvo"""
         if hwnd is None:
@@ -118,44 +148,3 @@ class WindowManager:
             time.sleep(0.05)
         except:
             pass
-    
-    def get_window_thumbnail(self, hwnd):
-        """Captura um screenshot em miniatura da janela"""
-        try:
-            left, top, right, bottom = win32gui.GetWindowRect(hwnd)
-            width = right - left
-            height = bottom - top
-            
-            if width <= 0 or height <= 0:
-                return None
-            
-            max_size = 200
-            if width > max_size or height > max_size:
-                scale = min(max_size / width, max_size / height)
-                width = int(width * scale)
-                height = int(height * scale)
-            
-            hwndDC = win32gui.GetWindowDC(hwnd)
-            mfcDC = win32ui.CreateDCFromHandle(hwndDC)
-            saveDC = mfcDC.CreateCompatibleDC()
-            
-            saveBitMap = win32ui.CreateBitmap()
-            saveBitMap.CreateCompatibleBitmap(mfcDC, width, height)
-            saveDC.SelectObject(saveBitMap)
-            
-            result = saveDC.BitBlt((0, 0), (width, height), mfcDC, (0, 0), win32con.SRCCOPY)
-            
-            bmpinfo = saveBitMap.GetInfo()
-            bmpstr = saveBitMap.GetBitmapBits(True)
-            img = Image.frombuffer('RGB', (bmpinfo['bmWidth'], bmpinfo['bmHeight']), bmpstr, 'raw', 'BGRX', 0, 1)
-            
-            img.thumbnail((150, 100), Image.Resampling.LANCZOS)
-            
-            win32gui.DeleteObject(saveBitMap.GetHandle())
-            saveDC.DeleteDC()
-            mfcDC.DeleteDC()
-            win32gui.ReleaseDC(hwnd, hwndDC)
-            
-            return img
-        except:
-            return None
