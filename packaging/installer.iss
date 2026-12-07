@@ -18,7 +18,7 @@
 #ifndef MyAppVersion
   #define MyAppVersion "1.0.0"
 #endif
-#define MyAppPublisher "AutoInput"
+#define MyAppPublisher "4S Base"
 #define MyAppExeName "AutoClicker.exe"
 
 [Setup]
@@ -32,7 +32,7 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={autopf}\{#MyAppPublisher}\{#MyAppShortName}
+DefaultDirName={autopf}\AutoInput\{#MyAppShortName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 AllowNoIcons=yes

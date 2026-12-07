@@ -71,7 +71,7 @@ O app verifica atualizações via **GitHub Releases** ao iniciar
 
 1. Atualize `__version__` em [`../version.py`](../version.py) (e `version_info.txt`).
 2. Gere o instalador com `build.ps1 -SigningThumbprint` e a impressão digital do certificado.
-3. Crie uma **Release** em `github.com/ezsouza/auto-input` com a tag
+3. Crie uma **Release** em `github.com/4sbase/auto-input` com a tag
    `v<versão>` e anexe o `AutoClicker-Setup-<versão>.exe`.
 
 Os usuários verão o aviso de atualização no próximo início do app.
