@@ -19,7 +19,6 @@ const notices = await Promise.all(
       (await readFile("node_modules/" + name + "/LICENSE", "utf8")),
   ),
 );
-notices.push("GSAP and @gsap/react — https://gsap.com/standard-license");
 await writeFile("dist/THIRD-PARTY.txt", notices.join("\n\n"));
 async function bundle(entry, output) {
   const { outputFiles } = await build({

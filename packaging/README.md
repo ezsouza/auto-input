@@ -46,6 +46,10 @@ Recompilar só o instalador (sem reempacotar o app): adicione `-SkipBuild`.
 
 ## Assinatura para distribuição no Windows
 
+Para a candidatura à SignPath Foundation, execute o workflow **Windows release candidate** na revisão escolhida. Ele gera os artefatos sem assinatura e identifica o commit no nome do pacote. O envio à SignPath depende de aprovação e configuração do projeto. O escopo solicitado cobre o executável do Studio e o instalador. As bibliotecas de terceiros mantêm as assinaturas de seus fornecedores. Consulte a [Code signing policy](../CODE_SIGNING.md).
+
+### Build local com certificado próprio
+
 O Controle Inteligente de Aplicativos avalia também o executável instalado e
 as bibliotecas que ele carrega. Para distribuir pelo GitHub, use um certificado
 de assinatura de código de uma autoridade confiável pelo Windows. O comando
