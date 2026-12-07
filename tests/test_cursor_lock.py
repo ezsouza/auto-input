@@ -13,6 +13,7 @@ class CursorLockTests(unittest.TestCase):
     def setUp(self):
         self.target = WindowTarget(123, 42, "Target", "target.exe")
         self.manager = Mock()
+        self.manager.input_pause.return_value = None
         self.manager.is_window_active.return_value = True
         self.engine = AutoClicker(self.manager)
         self.engine._send_click = Mock(return_value=True)
@@ -52,13 +53,15 @@ class CursorLockTests(unittest.TestCase):
 
     def test_global_f9_releases_cursor_during_batch_pause(self):
         clipped = threading.Event()
-        self.clip.side_effect = lambda rect: clipped.set() if rect else None
+        released = threading.Event()
+        self.clip.side_effect = lambda rect: clipped.set() if rect else released.set()
         self.start(1, lock_cursor=True, batch_pause=120)
         self.assertTrue(clipped.wait(1))
         api = DesktopAPI()
         api._mouse = self.engine
         api._key(Key.f9)
-        self.assertFalse(self.engine.is_clicking)
+        self.assertTrue(released.wait(1))
+        self.assertEqual(api._monitor.snapshot()["mouse"]["state"], "user_paused")
         self.clip.assert_called_with(None)
 
     def test_unconfirmed_lock_from_profile_cannot_start(self):

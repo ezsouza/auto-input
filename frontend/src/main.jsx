@@ -79,6 +79,7 @@ function App() {
   const [profiles, listProfiles] = useState([]),
     [profile, setProfile] = useState({ mouse: "", keyboard: "" }),
     [modified, mark] = useState({ mouse: false, keyboard: false });
+  const loadedRevisions = useRef({});
   const [scope, setScope] = useState("both"),
     [filter, setFilter] = useState("all");
   const [smallWindow, setSmallWindow] = useState(compactViewport.matches);
@@ -107,10 +108,11 @@ function App() {
     [picking, setPicking] = useState(false);
   const [error, setError] = useState(""),
     [notice, notify] = useState(""),
-    [release, setRelease] = useState(null),
+    [checkState, setCheckState] = useState(""),
     [busy, lock] = useState(false);
   const epoch = useRef(0),
     pending = useRef(false);
+  const release = run.release;
   const t = (pt, en, es) =>
     prefs.language === "es-ES"
       ? (es ?? spanish[en] ?? en)
@@ -165,12 +167,6 @@ function App() {
           mouse: { ...mouseDefaults, target: info.target },
           keyboard: { ...keyDefaults, target: info.target },
         });
-        api()
-          .update_info()
-          .then((v) => {
-            if (!disposed) setRelease(v);
-          })
-          .catch(() => {});
         const poll = async () => {
           try {
             const s = await api().status();
@@ -249,14 +245,27 @@ function App() {
     mark((previous) => ({ ...previous, [page]: true }));
   };
   useEffect(() => {
+    const editFromMonitor = async ({ detail }) => {
+      if (detail !== "mouse" && detail !== "keyboard") return;
+      if (editingRef.current && !editingRef.current.draft[detail]) return;
+      try { status(await api().status()); } catch (e) { report(e); }
+      go(detail);
+      setFocusSettings(true);
+    };
+    window.addEventListener("studio-edit", editFromMonitor);
+    return () => window.removeEventListener("studio-edit", editFromMonitor);
+  }, [status, report]);
+  useEffect(() => {
     if (focusSettings && !busy && settingsPanel.current) {
       settingsPanel.current.focus({ preventScroll: true });
       settingsPanel.current.closest("main").scrollTo({ top: 0 });
       setFocusSettings(false);
     }
   }, [focusSettings, busy, page]);
-  function assignProfile(data, label) {
+  function assignProfile(data, label, catalog = profiles) {
     const channels = ["mouse", "keyboard"].filter((channel) => data[channel]);
+    const revision = catalog.find(item => item.name === label)?.revision;
+    for (const channel of channels) loadedRevisions.current[channel] = revision;
     setProfile((previous) => ({
       ...previous,
       ...Object.fromEntries(channels.map((channel) => [channel, label])),
@@ -309,21 +318,21 @@ function App() {
   }
   function saveEdit() {
     task(async () => {
-      listProfiles(
-        await api().update_profile(
-          editing.name,
-          editing.revision,
-          editing.draft,
-        ),
+      const catalog = await api().update_profile(
+        editing.name,
+        editing.revision,
+        editing.draft,
       );
-      mark((previous) => ({
-        ...previous,
-        ...Object.fromEntries(
-          Object.keys(editing.draft)
-            .filter((channel) => profile[channel] === editing.name)
-            .map((channel) => [channel, true]),
-        ),
-      }));
+      listProfiles(catalog);
+      const refreshed = {};
+      for (const channel of Object.keys(editing.draft)) {
+        if (profile[channel] === editing.name && !modified[channel] &&
+            loadedRevisions.current[channel] === editing.revision) {
+          loadedRevisions.current[channel] = catalog.find(p => p.name === editing.name)?.revision;
+          refreshed[channel] = editing.draft[channel];
+        }
+      }
+      configure(previous => ({ ...previous, ...refreshed }));
       await closeEditor();
       notify(t("Perfil salvo", "Profile saved"));
     });
@@ -346,6 +355,10 @@ function App() {
             replacement,
           );
       listProfiles(result);
+      for (const channel of ["mouse", "keyboard"]) {
+        if (profile[channel] === selected.name && loadedRevisions.current[channel] === selected.revision)
+          loadedRevisions.current[channel] = result.find(p => p.name === replacement)?.revision;
+      }
       setProfile((previous) =>
         Object.fromEntries(
           Object.entries(previous).map(([channel, value]) => [
@@ -400,7 +413,7 @@ function App() {
   }
   function saveDialog() {
     setScope(auto ? page : "both");
-    setName(profile[page] || "");
+    setName("");
     setConfirm(false);
     show("save");
   }
@@ -415,9 +428,28 @@ function App() {
         return;
       }
       listProfiles(reply.profiles);
-      assignProfile(settings, clean);
+      assignProfile(settings, clean, reply.profiles);
       show(null);
       notify(t("Perfil salvo", "Profile saved"));
+    });
+  }
+  const changedChannels = ["mouse", "keyboard"].filter(channel =>
+    profile[page] && profile[channel] === profile[page] && modified[channel]);
+  function saveLoadedProfile() {
+    task(async () => {
+      const label = profile[page];
+      const revision = loadedRevisions.current[page];
+      if (!revision || changedChannels.some(channel => loadedRevisions.current[channel] !== revision))
+        throw new Error("PROFILE_CHANGED");
+      const settings = Object.fromEntries(changedChannels.map(channel => [channel, config[channel]]));
+      const catalog = await api().update_profile(label, revision, settings, true);
+      listProfiles(catalog);
+      for (const channel of ["mouse", "keyboard"]) {
+        if (profile[channel] === label && loadedRevisions.current[channel] === revision)
+          loadedRevisions.current[channel] = catalog.find(item => item.name === label)?.revision;
+      }
+      assignProfile(settings, label, catalog);
+      notify(t("Perfil atualizado", "Profile updated", "Perfil actualizado"));
     });
   }
   async function preference(patch) {
@@ -477,6 +509,8 @@ function App() {
     target_missing: t("Janela fechada", "Window closed", "Ventana cerrada"),
     send_failed: t("Falha no envio", "Input failed", "Error de envío"),
     waiting_focus: t("Aguardando foco", "Waiting for focus"),
+    studio_protected: t("Studio protegido", "Studio protected", "Studio protegido"),
+    user_paused: t("Pausado por você", "Paused by you", "En pausa manual"),
     waiting_point: t("Aguardando posição", "Waiting for position"),
     waiting_release: t("Solte o botão do mouse", "Release the mouse button"),
     cursor_moved: t("Cursor fora da área", "Cursor outside area"),
@@ -703,12 +737,20 @@ function App() {
               {boot ? stateLabel : t("Conectando", "Connecting")}
             </span>
             <span className="tool-sep" />
+            {active && (
+              <button className="stopall" onClick={() => api()[
+                [run.status, run.keyboard_status].includes("user_paused") ? "resume_all" : "pause_all"
+              ]().then(status).catch(report)}>
+                {[run.status, run.keyboard_status].includes("user_paused")
+                  ? <><kbd>F8</kbd>{t("Continuar", "Resume", "Continuar")}</>
+                  : <><kbd>F9</kbd>{t("Pausar", "Pause", "Pausar")}</>}
+              </button>
+            )}
             <button
               className="stopall"
               disabled={!active && !run.capture}
               onClick={() => api().stop("all").then(status).catch(report)}
             >
-              <kbd>F9</kbd>
               {t("Parar tudo", "Stop all")}
             </button>
           </div>
@@ -738,7 +780,7 @@ function App() {
               <div className="run-actions">
                 <Button
                   icon={Layers}
-                  disabled={busy || !boot || (run.mouse && run.keyboard)}
+                  disabled={busy || !boot || release?.required || (run.mouse && run.keyboard)}
                   title={
                     !config.keyboard.keys.length
                       ? t(
@@ -759,7 +801,7 @@ function App() {
                   disabled={
                     !boot ||
                     busy ||
-                    (!run[page] && page === "keyboard" && !row.keys.length)
+                    (!run[page] && (release?.required || (page === "keyboard" && !row.keys.length)))
                   }
                   onClick={() => btnRun(page)}
                 >
@@ -772,7 +814,7 @@ function App() {
               <div className="run-actions">
                 <Button
                   icon={Layers}
-                  disabled={!boot || busy || (run.mouse && run.keyboard)}
+                  disabled={!boot || busy || release?.required || (run.mouse && run.keyboard)}
                   onClick={() => choosePair()}
                 >
                   {pairLabel}
@@ -812,21 +854,29 @@ function App() {
               </button>
             </div>
           )}
+          {[run.status, run.keyboard_status].includes("studio_protected") && (
+            <div className="update" role="status">
+              <Info size={17} />
+              <span>{t("O Studio bloqueia a entrada automática na própria interface. Para continuar, ative o destino. Para cliques, mova também o cursor até ele.",
+                "Studio blocks automated input on its own interface. To continue, activate the destination. For clicks, also move the pointer there.",
+                "Studio bloquea la entrada automática en su propia interfaz. Para continuar, activa el destino. Para los clics, mueve también el cursor allí.")}</span>
+            </div>
+          )}
           {release && (
-            <div className="update">
+            <div className={"update release-notice" + (release.required ? " required" : "")}
+              role={release.required ? "alert" : "status"}>
               <span>
-                {t("Atualização disponível", "Update available")} ·{" "}
-                {release.version}
+                <strong>{release.required
+                  ? release.reason === "security"
+                    ? t("Atualização de segurança obrigatória", "Required security update", "Actualización de seguridad obligatoria")
+                    : t("Atualização obrigatória", "Required update", "Actualización obligatoria")
+                  : t("Atualização disponível", "Update available")} · {release.version}</strong>
+                {release.required && <small>{t("Instale a nova versão para voltar a executar as automações.",
+                  "Install the new version to resume automation.", "Instala la nueva versión para reanudar la automatización.")}</small>}
               </span>
-              <Button onClick={() => api().open_release()}>
-                {t("Abrir release", "Open release")}
+              <Button icon={ArrowDownToLine} onClick={() => api().open_release().catch(report)}>
+                {t("Baixar instalador", "Download installer", "Descargar instalador")}
               </Button>
-              <button
-                aria-label={t("Fechar", "Close")}
-                onClick={() => setRelease(null)}
-              >
-                <X size={15} />
-              </button>
             </div>
           )}
           {auto && (
@@ -868,13 +918,22 @@ function App() {
                     {modified[page] && (
                       <small>{t("Alterações locais", "Local changes")}</small>
                     )}
-                    <Button
-                      icon={Save}
-                      disabled={!boot || busy}
-                      onClick={saveDialog}
-                    >
-                      {t("Salvar como perfil", "Save as profile")}
-                    </Button>
+                    <div className="profile-save-actions">
+                      {profile[page] && (
+                        <Button icon={Save} kind="primary" disabled={busy || !changedChannels.length}
+                          onClick={saveLoadedProfile}>
+                          {t("Salvar alterações", "Save changes", "Guardar cambios")}
+                        </Button>
+                      )}
+                      <Button
+                        icon={profile[page] ? Plus : Save}
+                        disabled={!boot || busy}
+                        onClick={saveDialog}
+                      >
+                        {profile[page] ? t("Salvar como…", "Save as…", "Guardar como…")
+                          : t("Salvar como perfil", "Save as profile")}
+                      </Button>
+                    </div>
                   </section>
                 )}
               </aside>
@@ -920,7 +979,7 @@ function App() {
                             className="icon-btn"
                             aria-label={pairLabel}
                             title={pairLabel}
-                            disabled={busy || (run.mouse && run.keyboard)}
+                            disabled={busy || release?.required || (run.mouse && run.keyboard)}
                             onClick={() => choosePair(n)}
                           >
                             <Play size={16} />
@@ -1026,6 +1085,19 @@ function App() {
                   {t("Alternar tela cheia", "Toggle fullscreen")}
                 </Button>
               </div>
+              <div className="pref">
+                <span>{t("Versão instalada", "Installed version", "Versión instalada")} · {boot?.version}</span>
+                <Button icon={RefreshCw} disabled={checkState === "checking"} onClick={async () => {
+                  setCheckState("checking");
+                  try { setCheckState((await api().update_info()).state); }
+                  catch { setCheckState("unavailable"); }
+                }}>{t("Buscar atualizações", "Check for updates", "Buscar actualizaciones")}</Button>
+              </div>
+              <small role="status">{{
+                checking: t("Consultando o GitHub…", "Checking GitHub…", "Consultando GitHub…"),
+                current: !release && t("Você está na versão atual.", "You’re up to date.", "Ya tienes la versión actual."),
+                unavailable: t("Não foi possível consultar o GitHub. Tente novamente.", "Couldn’t check GitHub. Try again.", "No se pudo consultar GitHub. Inténtalo de nuevo."),
+              }[checkState]}</small>
             </Panel>
           )}
           {page === "help" && (
@@ -1051,8 +1123,9 @@ function App() {
                 [
                   t("Perfis e parada", "Profiles and stopping"),
                   t(
-                    "Salve o mouse, o teclado ou ambos. Iniciar ambos executa as duas configurações. F9 interrompe as duas, mesmo com outra janela ativa.",
-                    "Save mouse, keyboard or both. Start both runs the two configurations. F9 stops both, even in another window.",
+                    "F9 pausa o mouse e o teclado. F8 continua do ponto da pausa, mesmo com outra janela ativa.",
+                    "F9 pauses mouse and keyboard. F8 resumes where you paused, even in another window.",
+                    "F9 pausa el ratón y el teclado. F8 continúa desde la pausa, incluso en otra ventana.",
                   ),
                 ],
               ].map(([h, p]) => (
@@ -1116,8 +1189,9 @@ function App() {
           ))}
           <p className="support">
             {t(
-              "F9 interrompe as duas automações.",
-              "F9 stops both automations.",
+              "F9 pausa as duas automações. F8 continua.",
+              "F9 pauses both automations. F8 resumes.",
+              "F9 pausa ambas automatizaciones. F8 continúa.",
             )}
           </p>
           {error && (
@@ -1161,8 +1235,9 @@ function App() {
             )}
             <kbd>F9</kbd>
             {t(
-              " a qualquer momento para parar e liberar o mouse.",
-              " at any time to stop and release it.",
+              " para pausar e liberar o mouse. F8 continua e reativa a trava na janela de destino.",
+              " to pause and release the pointer. F8 resumes and locks it again in the target window.",
+              " para pausar y liberar el cursor. F8 continúa y vuelve a bloquearlo en la ventana de destino.",
             )}
           </p>
           <div className="dialog-foot">

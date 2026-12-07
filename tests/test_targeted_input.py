@@ -38,6 +38,23 @@ class TargetedInputTests(unittest.TestCase):
             return 0
         return win32gui.DefWindowProc(hwnd, msg, wparam, lparam)
 
+    def test_studio_host_children_owned_dialogs_and_pointer_over_monitor(self):
+        manager = WindowManager(studio_pid=10)
+        with patch("win32gui.GetForegroundWindow", return_value=1) as foreground, \
+             patch("win32api.GetCursorPos", return_value=(30, 40)), \
+             patch("win32gui.WindowFromPoint", return_value=2) as under_pointer, \
+             patch("win32gui.GetAncestor", side_effect=lambda h, flag: 3 if h == 2 else h), \
+             patch("win32process.GetWindowThreadProcessId", side_effect=lambda h: (1, 10 if h == 3 else 50)):
+            self.assertEqual(manager.input_pause(None, mouse=True), "studio_protected")
+            self.assertIsNone(manager.input_pause(None))
+            foreground.return_value = 2
+            under_pointer.return_value = 1
+            self.assertEqual(manager.input_pause(None), "studio_protected")
+            foreground.return_value = 1
+            self.assertIsNone(manager.input_pause(None, mouse=True))
+            manager.picking_area = True
+            self.assertEqual(manager.input_pause(None), "studio_protected")
+
     def test_client_center_and_keys_only_reach_the_chosen_window(self):
         with patch("win32gui.GetForegroundWindow", return_value=self.target.hwnd):
             self.assertTrue(self.clicker._send_click(self.target, (0, 0, 0.5, 1), Button.left, 1))
@@ -114,7 +131,7 @@ class TargetedInputTests(unittest.TestCase):
             if len(sent) == 4:
                 self.clicker._stop_event.set()
             return True
-        with patch.object(self.manager, "is_window_active", return_value=True), \
+        with patch.object(self.manager, "input_pause", return_value=None), \
              patch.object(self.clicker, "_send_click", side_effect=record):
             self.clicker.start(0.01, "left", "single", 3, self.target, batch_pause=0.01, areas=areas)
             self.clicker.click_thread.join(1)

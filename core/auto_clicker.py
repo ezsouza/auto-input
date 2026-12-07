@@ -7,6 +7,7 @@ from ctypes.wintypes import DWORD, LONG, UINT
 import threading
 import time
 from core.input_history import InputHistory
+from core.run_control import RunControl
 from pynput.mouse import Button, Controller as MouseController
 import win32api
 import win32con
@@ -42,13 +43,17 @@ class AutoClicker:
         self.window_manager = window_manager
         self.mouse_controller = MouseController()
         self.click_thread = None
-        self.status = "idle"
         self._stop_event = threading.Event()
         self._lock = threading.Lock()
         self.target = None
         self.batches = 0
         self._clicks = 0
         self.history = InputHistory()
+        self.control = RunControl(self.history, self._stop_event)
+
+    @property
+    def status(self):
+        return self.history.state
 
     def _sent(self, amount=1):
         with self._lock:
@@ -78,10 +83,12 @@ class AutoClicker:
             if self.is_clicking:
                 return False
             self._stop_event.clear()
+            self.control.paused.clear()
             self.target = target_window
             self._clicks = self.batches = 0
-            self.history.reset()
-            self.status = "running"
+            self.history.reset(interval, batch_pause)
+            self.history.set_state(self.window_manager.input_pause(target_window, mouse=True,
+                                                                   follow_pointer=not areas) or "running")
             self.click_thread = threading.Thread(
                 target=self._auto_click_loop,
                 args=(interval, button, click_type, count, target_window, batch_pause, areas, lock_cursor),
@@ -103,10 +110,12 @@ class AutoClicker:
         try:
             self._run(interval, button, click_type, count, target_window, batch_pause, areas, guard)
         except (OSError, pywintypes.error):
-            self.status = "lock_interrupted" if guard else "input_blocked"
+            self.history.set_state("lock_interrupted" if guard else "input_blocked")
         finally:
             if guard:
                 guard.release()
+            if self.status not in ("target_missing", "lock_interrupted", "input_blocked", "send_failed"):
+                self.history.set_state("stopped")
 
     def _run(self, interval, button, click_type, count, target_window, batch_pause, areas, guard):
         """Loop principal do auto clicker"""
@@ -121,20 +130,27 @@ class AutoClicker:
         
         executed = 0
         area_index = 0
-        while not self._stop_event.is_set():
+        unclip = guard.unclip if guard else None
+        def destination():
+            return self.window_manager.input_pause(target_window, mouse=True, follow_pointer=not areas)
+
+        while self.control.checkpoint(unclip):
             delay = interval
             if target_window is not None and not self.window_manager.get_window_hwnd(target_window):
-                self.status = "target_missing"
+                self.history.set_state("target_missing")
                 return
             area = areas[area_index] if areas else None
+            if guard and guard.bounds is not None:
+                guard.update(area)
+            pause = destination()
+            if pause:
+                self.history.set_state(pause)
+                self.control.delay(min(interval, 0.1), release=unclip)
+                continue
             if guard:
                 guard.update(area)
-            elif not self.window_manager.is_window_active(target_window):
-                self.status = "waiting_focus"
-                self._stop_event.wait(min(interval, 0.1))
-                continue
             if self._send_click(target_window, area, mouse_button, clicks):
-                self.status = "running"
+                self.history.set_state("running")
                 if areas:
                     area_index = (area_index + 1) % len(areas)
                 executed += 1
@@ -143,22 +159,32 @@ class AutoClicker:
                     if batch_pause is None:
                         return
                     executed = 0
-                    self.status = "batch_wait"
+                    self.history.set_state("batch_wait")
                     delay = batch_pause
-            if guard:
-                # Observe focus and geometry even during a long interval or batch pause.
-                end = time.monotonic() + delay
-                while (remaining := end - time.monotonic()) > 0:
-                    if self._stop_event.wait(min(remaining, 0.05)):
-                        return
-                    guard.update(area)
             else:
-                self._stop_event.wait(delay)
+                delay = min(interval, 0.1)
+            between_inputs = self.status == "running"
+            def observe():
+                if target_window and not self.window_manager.get_window_hwnd(target_window):
+                    self.history.set_state("target_missing")
+                    self._stop_event.set()
+                    return
+                if guard and guard.bounds is not None:
+                    guard.update(area)
+                if between_inputs and interval > .1:
+                    self.history.set_state(destination() or "running")
+            self.control.delay(delay, observe, unclip)
     
     def _send_click(self, target, area, button, clicks):
         if target is None:
-            self.mouse_controller.click(button, clicks)
-            self._sent(clicks)
+            for _ in range(clicks):
+                pause = self.window_manager.input_pause(None, mouse=True)
+                if self._stop_event.is_set() or pause:
+                    if pause:
+                        self.history.set_state(pause)
+                    return False
+                self.mouse_controller.click(button)
+                self._sent()
             return True
 
         hwnd = self.window_manager.get_window_hwnd(target)
@@ -173,7 +199,7 @@ class AutoClicker:
         try:
             _, _, width, height = win32gui.GetClientRect(hwnd)
             if not width or not height:
-                self.status = "waiting_point"
+                self.history.set_state("waiting_point")
                 return False
             if area is None:
                 x, y = win32gui.ScreenToClient(hwnd, self.mouse_controller.position)
@@ -182,14 +208,14 @@ class AutoClicker:
                 x = round((left + right) / 2 * (width - 1))
                 y = round((top + bottom) / 2 * (height - 1))
             if not (0 <= x < width and 0 <= y < height):
-                self.status = "waiting_point"
+                self.history.set_state("waiting_point")
                 return False
             if target.is_roblox:
                 return self._click_foreground(target, (x, y), area is not None, button, clicks)
             point = win32api.MAKELONG(x, y)
             for _ in range(clicks):
                 if self._stop_event.is_set() or not self.window_manager.is_window_active(target):
-                    self.status = "waiting_focus"
+                    self.history.set_state("waiting_focus")
                     return False
                 win32gui.SendMessageTimeout(hwnd, down, mask, point, win32con.SMTO_ABORTIFHUNG, 150)
                 time.sleep(0.01)
@@ -199,7 +225,7 @@ class AutoClicker:
                 self._sent()
             return True
         except (OSError, pywintypes.error):
-            self.status = "send_failed"
+            self.history.set_state("send_failed")
             return False
 
     def _click_foreground(self, target, client_point, move_cursor, button, clicks):
@@ -213,38 +239,38 @@ class AutoClicker:
             if i and self._stop_event.wait(0.05):
                 return False
             if self._stop_event.is_set() or not self.window_manager.is_window_active(target):
-                self.status = "waiting_focus"
+                self.history.set_state("waiting_focus")
                 return False
             point = win32gui.ClientToScreen(target.hwnd, client_point)
             if win32api.GetAsyncKeyState(vk) & 0x8000:
-                self.status = "waiting_release"
+                self.history.set_state("waiting_release")
                 return False
             if not self._point_on_target(target, point):
-                self.status = "waiting_point"
+                self.history.set_state("waiting_point")
                 return False
             if move_cursor and win32api.GetCursorPos() != point:
                 win32api.SetCursorPos(point)
                 if self._stop_event.wait(0.03):
                     return False
             if not self.window_manager.is_window_active(target) or self._stop_event.is_set():
-                self.status = "waiting_focus"
+                self.history.set_state("waiting_focus")
                 return False
             if win32api.GetCursorPos() != point:
-                self.status = "cursor_moved"
+                self.history.set_state("cursor_moved")
                 return False
             if not self._point_on_target(target, point):
-                self.status = "waiting_point"
+                self.history.set_state("waiting_point")
                 return False
             if not _send_mouse_event(down):
                 self._stop_event.set()
-                self.status = "input_blocked"
+                self.history.set_state("input_blocked")
                 return False
             try:
                 self._stop_event.wait(0.05)
             finally:
                 released = _send_mouse_event(up)
             if not released:
-                self.status = "input_blocked"
+                self.history.set_state("input_blocked")
                 self._stop_event.set()
                 return False
             self._sent()

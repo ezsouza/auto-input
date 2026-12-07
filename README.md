@@ -29,12 +29,12 @@ Todas as versões: [Histórico de releases](../../releases)
 - Repetições configuráveis (infinito ou número específico)
 
 ### 🎮 Controle
-- **Tecla F9 para PARAR todas as ações**
+- **F9 pausa as automações e libera o cursor. F8 continua a execução.**
 - Navegação lateral para mouse, teclado e perfis, com temas claro e escuro
-- Minimizar o Studio durante a execução abre o monitor flutuante. Restaurar ou maximizar o Studio recolhe o monitor. O ícone de duas janelas também permite entrar nesse modo com a execução parada.
-- As duas linhas do gráfico mostram os cliques e as teclas enviados nos últimos segundos. Uma pausa aparece como um trecho plano.
+- Quando o Studio dá foco à janela de destino ao iniciar uma execução, ele se minimiza e abre o monitor flutuante. Minimizar manualmente durante a execução também abre o monitor. Restaurar ou maximizar o Studio recolhe o monitor. O ícone de duas janelas permite entrar nesse modo com a execução parada.
+- O gráfico mostra os últimos 4,8 segundos de mouse e teclado. Ao lado de cada pulso aparece o intervalo entre envios ou a duração da pausa em andamento. **Detalhes** mostra os demais tempos por canal.
 - O monitor mostra os cliques enviados no último segundo, o total enviado, os lotes e as sequências de teclado concluídas. Mouse e teclado indicam separadamente quando estão aguardando foco ou quando o destino foi fechado.
-- Fechar o monitor mantém a execução. Para encerrar mouse e teclado, use **Parar tudo** ou **F9**.
+- Fechar o monitor mantém a execução. **Parar tudo** encerra os dois canais. **Iniciar novamente** repete a última configuração desde o começo. **Parar e editar** abre a configuração do canal escolhido no Studio.
 - Mouse e teclado podem rodar simultaneamente
 - Interface em português, inglês e espanhol
 - **Verificação automática de atualizações** ao iniciar
@@ -75,12 +75,7 @@ python main.py
 
 ## 🔄 Atualizações automáticas
 
-Ao iniciar, o app consulta a última versão publicada em
-[GitHub Releases](../../releases). Se houver
-uma versão mais nova, um aviso pergunta se deseja abrir a página de download.
-
-A checagem roda em segundo plano, falha silenciosamente sem internet e pode
-ser desativada em [`version.py`](version.py) (`UPDATE_CHECK_ENABLED = False`).
+O Studio consulta as [releases estáveis](../../releases) ao abrir e a cada seis horas. **Preferências → Buscar atualizações** verifica na hora. Quando há um instalador novo, o aviso de download fica disponível enquanto você usa a versão atual. Se a versão instalada estiver abaixo do mínimo de suporte publicado pelo projeto, o Studio interrompe as automações até a instalação da atualização. A política e o processo de publicação estão no [guia de distribuição](packaging/README.md).
 
 ---
 
@@ -90,11 +85,13 @@ Na navegação lateral, abra **Auto clique** e escolha **Contínuo**, **Quantida
 
 Para clicar em locais específicos, escolha uma janela em **Destino** e use **Marcar área**. Arraste sobre a janela ou marque um ponto. A sequência percorre as áreas na ordem de seleção. No Roblox, a execução exige que a janela esteja em primeiro plano.
 
-Para manter o mouse dentro da área de cada clique, ative **Travar cursor na área**. Ao iniciar, confirme **Travar e iniciar**. **F9** encerra a execução e libera o cursor, inclusive durante a pausa entre lotes. Se a janela perder o foco, a trava também é liberada.
+Para manter o mouse dentro da área de cada clique, ative **Travar cursor na área**. Ao iniciar, confirme **Travar e iniciar**. **F9** pausa e libera o cursor, inclusive entre lotes. **F8** retoma a execução e a trava quando o destino estiver ativo. Se a janela perder o foco durante a trava, o Studio libera o cursor.
 
 Em **Macro de teclado**, use **Capturar tecla** para montar a sequência, defina o intervalo, as repetições e a duração de pressão. Em **Salvar como perfil**, escolha **Auto clique**, **Macro de teclado** ou **Mouse e teclado**. **Perfis** permite filtrar por tipo. Carregar um perfil individual abre a tela correspondente e preserva a configuração da outra automação. Os perfis anteriores que contêm as duas configurações aparecem como **Mouse e teclado**.
 
 Em **Perfis**, use **Editar**, **Renomear** ou **Excluir** para gerenciar um perfil. A exclusão pede confirmação. Para combinar dois perfis salvos, escolha **Executar mouse e teclado** e selecione cada configuração.
+
+Depois de carregar um perfil, altere a configuração e clique em **Salvar alterações** no cartão **Perfil atual**. Em perfis combinados, o Studio salva os canais modificados que pertencem àquele perfil. Para criar uma cópia com outro nome, use **Salvar como…**.
 
 Use **Iniciar ambos** para executar o mouse e o teclado juntos após configurar a sequência de teclas. A barra lateral mostra o perfil carregado e o estado de execução de cada automação. **F9** para as duas. Também é possível importar e exportar configurações JSON.
 
@@ -102,7 +99,7 @@ Na barra superior ou em **Preferências**, selecione **Sistema** para acompanhar
 
 ## ⚠️ Importante
 
-- **Tecla de emergência:** **F9** para parar TODAS as ações a qualquer momento.
+- **F9** suspende os dois canais a qualquer momento. A entrada automática também pausa quando seu destino é a interface do Studio, incluindo o monitor. O mouse e o teclado físicos continuam disponíveis.
 - Use com responsabilidade. Alguns jogos/aplicações detectam automação.
 
 ---

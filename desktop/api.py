@@ -8,6 +8,7 @@ import tempfile
 import threading
 import webbrowser
 from dataclasses import asdict
+from http.client import HTTPException
 from pathlib import Path
 
 import webview
@@ -16,7 +17,7 @@ from pynput.keyboard import Key, Listener
 from core.auto_clicker import AutoClicker
 from core.auto_keyboard import AutoKeyboard
 from core.profiles import ProfileStore
-from core.updater import check_for_updates
+from core.updater import check_for_updates, validate_release
 from core.window_manager import WindowManager, WindowTarget
 from desktop.window_icons import window_icon
 from desktop.monitor import MonitorBridge
@@ -70,7 +71,7 @@ def portable(settings):
 
 class DesktopAPI:
     def __init__(self):
-        self._wm = WindowManager()
+        self._wm = WindowManager(studio_pid=os.getpid())
         self._mouse = AutoClicker(self._wm)
         self._keyboard = AutoKeyboard(self._wm)
         self._profiles = ProfileStore()
@@ -85,15 +86,33 @@ class DesktopAPI:
         self._prefs = self._profiles.path.parent / "studio-preferences.json"
         self._appearance = {"theme": "system", "language": "pt-BR"}
         self._monitor = MonitorBridge(self)
-        self._release_url = None
+        self._release = None
+        self._last_run = {}
+        self._update_lock = threading.Lock()
+        self._update_shutdown = threading.Event()
+        self._update_cache = self._prefs.with_name("studio-update.json")
 
     def _bind(self, window):
         self._window = window
+        try:
+            self._release = validate_release(json.loads(self._update_cache.read_text("utf-8")))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        if UPDATE_CHECK_ENABLED:
+            threading.Thread(target=self._watch_updates, daemon=True).start()
         self._listener.start()
+
+    def _watch_updates(self):
+        while not self._update_shutdown.is_set():
+            result = self.update_info()
+            delay = 900 if result["state"] == "unavailable" else 6 * 3600
+            if self._update_shutdown.wait(delay):
+                return
 
     def _close(self):
         with self._lock:
             self._closed = True
+            self._update_shutdown.set()
             self.cancel_area()
             self.stop("all")
         self._listener.stop()
@@ -105,7 +124,9 @@ class DesktopAPI:
             if key == Key.esc and self._picker_cancel is not None:
                 self.cancel_area()
             elif key == Key.f9:
-                self.stop("all")
+                self.pause_all()
+            elif key == Key.f8 and any(engine.control.paused.is_set() for engine in (self._mouse, self._keyboard)):
+                self.resume_all()
             elif self._recording:
                 self._captured = self._keyboard.encode_key(key)
                 self._recording = False
@@ -137,16 +158,30 @@ class DesktopAPI:
     def open_monitor(self):
         self._monitor._enter_compact()
 
+    def pause_all(self):
+        with self._lock:
+            self._epoch += 1
+            self._recording = False
+            self._captured = None
+            for engine, armed in ((self._mouse, self._mouse.is_clicking), (self._keyboard, self._keyboard.is_running)):
+                if armed:
+                    engine.control.paused.set()
+            return self.status()
+
+    def resume_all(self):
+        with self._lock:
+            if not self._closed and not (self._release and self._release["required"]):
+                for engine in (self._mouse, self._keyboard):
+                    engine.control.paused.clear()
+            return self.status()
+
     def _monitor_snapshot(self):
         with self._lock:
             def channel(engine, armed):
                 state = engine.status
+                if armed and engine.control.paused.is_set():
+                    state = "user_paused"
                 target = engine.target
-                if armed and target:
-                    if not self._wm.get_window_hwnd(target):
-                        state = "target_missing"
-                    elif not self._wm.is_window_active(target):
-                        state = "waiting_focus"
                 if not armed and state not in ("target_missing", "lock_interrupted", "input_blocked", "send_failed"):
                     state = "stopped"
                 return {"state": state, "armed": armed, "target": target.title if target else ""}
@@ -173,8 +208,13 @@ class DesktopAPI:
         with self._lock:
             if self._closed or epoch != self._epoch:
                 return self.status()
-            if not self._mouse.is_clicking and not self._keyboard.is_running:
+            if self._release and self._release["required"]:
+                raise ValueError("UPDATE_REQUIRED")
+            previous = {c: row for c, row in self._last_run.items()
+                        if (self._mouse.is_clicking if c == "mouse" else self._keyboard.is_running)}
+            if not previous:
                 self._monitor._dismissed = False
+            focus_target = None
             if channel == "both":
                 start_mouse = not self._mouse.is_clicking
                 start_keys = not self._keyboard.is_running
@@ -184,7 +224,7 @@ class DesktopAPI:
                 if start_keys:
                     keys, keyboard = self._prepare_keyboard(row["keyboard"])
                 if start_mouse:
-                    self._start_mouse(mouse)
+                    focus_target = self._start_mouse(mouse)
                 try:
                     if start_keys:
                         self._keyboard.set_keys_sequence(keys)
@@ -193,18 +233,26 @@ class DesktopAPI:
                     if start_mouse:
                         self._mouse.stop()
                     raise
-                self._monitor._sync_visibility()
-                return self.status()
-            if channel == "mouse":
-                self._start_mouse(self._prepare_mouse(row, confirm_lock))
+                if start_mouse:
+                    previous["mouse"] = row["mouse"]
+                if start_keys:
+                    previous["keyboard"] = row["keyboard"]
+            elif channel == "mouse":
+                focus_target = self._start_mouse(self._prepare_mouse(row, confirm_lock))
+                previous.setdefault(channel, row)
             elif channel == "keyboard":
                 if not self._keyboard.is_running:
                     keys, settings = self._prepare_keyboard(row)
                     self._keyboard.set_keys_sequence(keys)
                     self._keyboard.start(**settings)
+                previous.setdefault(channel, row)
             else:
                 raise ValueError("INVALID_CONFIG")
-            self._monitor._sync_visibility()
+            self._last_run = previous
+            if focus_target and self._wm.is_window_active(focus_target):
+                self._monitor._enter_compact()
+            else:
+                self._monitor._sync_visibility()
             return self.status()
 
     def _prepare_mouse(self, row, confirm_lock):
@@ -230,9 +278,11 @@ class DesktopAPI:
 
     def _start_mouse(self, settings):
         target = settings["target_window"]
-        if target and (target.is_roblox or settings["lock_cursor"]):
+        focus_target = target if target and (target.is_roblox or settings["lock_cursor"]) else None
+        if focus_target:
             self._wm.focus_window(target.hwnd)
-        self._mouse.start(**settings)
+        if self._mouse.start(**settings):
+            return focus_target
 
     def _prepare_keyboard(self, row):
         target = self._target(row.get("target"))
@@ -248,8 +298,10 @@ class DesktopAPI:
             self._epoch += 1
             if channel in ("all", "mouse"):
                 self._mouse.stop()
+                self._mouse.control.paused.clear()
             if channel in ("all", "keyboard"):
                 self._keyboard.stop()
+                self._keyboard.control.paused.clear()
             self._recording = False
             self._captured = None
             return self.status()
@@ -260,7 +312,7 @@ class DesktopAPI:
             view = self._monitor_snapshot()
             return {"mouse": view["mouse"]["armed"], "keyboard": view["keyboard"]["armed"],
                     "status": view["mouse"]["state"], "keyboard_status": view["keyboard"]["state"],
-                    "capture": self._recording, "key": key, "epoch": self._epoch}
+                    "capture": self._recording, "key": key, "epoch": self._epoch, "release": self._release}
 
     def capture(self, enabled):
         with self._lock:
@@ -280,6 +332,7 @@ class DesktopAPI:
                 if self._closed or self._picker_cancel is not None:
                     return None
                 self._picker_cancel = cancel
+                self._wm.picking_area = True
             try:
                 window = self._target(target)
                 if not window:
@@ -304,6 +357,7 @@ class DesktopAPI:
             finally:
                 with self._lock:
                     self._picker_cancel = None
+                    self._wm.picking_area = False
 
     def _restore(self, settings, stop=True):
         for name in ("mouse", "keyboard"):
@@ -338,8 +392,11 @@ class DesktopAPI:
         self._profiles.rename(name, revision, new_name)
         return self._profiles.catalog()
 
-    def update_profile(self, name, revision, settings):
-        self._profiles.update(name, revision, portable(settings))
+    def update_profile(self, name, revision, settings, channels_only=False):
+        if channels_only:
+            self._profiles.update_channels(name, revision, portable(settings))
+        else:
+            self._profiles.update(name, revision, portable(settings))
         return self._profiles.catalog()
 
     def delete_profile(self, name, revision):
@@ -376,13 +433,33 @@ class DesktopAPI:
             return True
 
     def update_info(self):
-        release = check_for_updates() if UPDATE_CHECK_ENABLED else None
-        self._release_url = release["page_url"] if release else None
-        return release
+        with self._update_lock:
+            try:
+                release = check_for_updates()
+            except (OSError, ValueError, KeyError, TypeError, HTTPException):
+                return {"state": "unavailable", "release": self._release}
+            with self._lock:
+                if not self._closed:
+                    self._release = release
+                    if release and release["required"] and (self._mouse.is_clicking or self._keyboard.is_running):
+                        self.stop("all")
+                    try:
+                        if release:
+                            self._update_cache.parent.mkdir(parents=True, exist_ok=True)
+                            with tempfile.NamedTemporaryFile(dir=self._update_cache.parent, mode="w",
+                                                             encoding="utf-8", delete=False) as f:
+                                json.dump(release, f)
+                            os.replace(f.name, self._update_cache)
+                        else:
+                            self._update_cache.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+            return {"state": "available" if release else "current", "release": release}
 
     def open_release(self):
-        if self._release_url and self._release_url.startswith("https://github.com/"):
-            webbrowser.open(self._release_url)
+        release = self._release
+        if release:
+            webbrowser.open(release["download_url"])
 
     def fullscreen(self):
         self._window.toggle_fullscreen()

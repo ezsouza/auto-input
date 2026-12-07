@@ -37,6 +37,40 @@ def process_path(pid):
 
 
 class WindowManager:
+    def __init__(self, studio_pid=None):
+        self.studio_pid = studio_pid
+        self.picking_area = False
+
+    def _studio_window(self, hwnd):
+        if not self.studio_pid or not hwnd:
+            return False
+        # A WebView child can belong to a renderer process. Its native host
+        # and the owners of Studio dialogs belong to the desktop process.
+        return any(win32process.GetWindowThreadProcessId(root)[1] == self.studio_pid
+                   for root in (hwnd, win32gui.GetAncestor(hwnd, win32con.GA_ROOT),
+                                win32gui.GetAncestor(hwnd, win32con.GA_ROOTOWNER)) if root)
+
+    def input_pause(self, target, *, mouse=False, follow_pointer=False):
+        if self.picking_area:
+            return "studio_protected"
+        try:
+            foreground = win32gui.GetForegroundWindow()
+            if self._studio_window(foreground) or (target and self._studio_window(target.hwnd)):
+                return "studio_protected"
+            if mouse:
+                hit = win32gui.WindowFromPoint(win32api.GetCursorPos())
+                if self._studio_window(hit):
+                    return "studio_protected"
+                if not hit:
+                    return "waiting_point"
+            if not foreground or not self.is_window_active(target):
+                return "waiting_focus"
+            if mouse and target and follow_pointer and win32gui.GetAncestor(hit, win32con.GA_ROOT) != target.hwnd:
+                return "waiting_point"
+        except (OSError, pywintypes.error):
+            return "waiting_focus"
+        return None
+
     def get_all_windows(self):
         windows = []
         for window in gw.getAllWindows():
@@ -70,7 +104,6 @@ class WindowManager:
         """Verifica se a janela é um aplicativo válido para exibir"""
         try:
             ignore_titles = [
-                'AutoInput',
                 'Selecionar Janela',
                 'QA OSD',
                 'RZMONITOR',
@@ -100,7 +133,7 @@ class WindowManager:
             
             hwnd = window._hWnd
             
-            if not win32gui.IsWindowVisible(hwnd):
+            if self._studio_window(hwnd) or not win32gui.IsWindowVisible(hwnd):
                 return False
             
             style = win32gui.GetWindowLong(hwnd, win32con.GWL_STYLE)

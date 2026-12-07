@@ -17,18 +17,54 @@ class MonitorBridge:
 
     def snapshot(self):
         snapshot = self._studio._monitor_snapshot()
-        now_ms = time.monotonic() * 1000
+        release = self._studio._release
+        snapshot["requiredUpdate"] = release["version"] if release and release["required"] else None
+        snapshot["availableUpdate"] = release["version"] if release else None
+        last = self._studio._last_run
+        snapshot["canRestart"] = bool(last) and not snapshot["requiredUpdate"]
+        snapshot["restartLocksCursor"] = bool(last.get("mouse", {}).get("lock_cursor"))
+        now = time.monotonic()
+        now_ms = now * 1000
         tick = int(now_ms / InputHistory.STEP_MS)
         snapshot["pulse"] = {
             "step": InputHistory.STEP_MS, "phase": now_ms % InputHistory.STEP_MS,
             "mouse": self._studio._mouse.history.bins(tick),
             "keyboard": self._studio._keyboard.history.bins(tick),
         }
+        for name, engine in (("mouse", self._studio._mouse), ("keyboard", self._studio._keyboard)):
+            timing = engine.history.timing(now)
+            snapshot["pulse"][name + "Pauses"] = timing.pop("pauses")
+            snapshot[name]["timing"] = timing
         return snapshot
 
     def stop_all(self):
         self._studio.stop("all")
         return self.snapshot()
+
+    def pause_all(self):
+        self._studio.pause_all()
+        return self.snapshot()
+
+    def resume_all(self):
+        self._studio.resume_all()
+        return self.snapshot()
+
+    def restart(self, confirm_lock=False):
+        studio = self._studio
+        with studio._lock:
+            last = studio._last_run
+            if last and not studio._mouse.is_clicking and not studio._keyboard.is_running:
+                channel = "both" if len(last) == 2 else next(iter(last))
+                studio.start(channel, last if channel == "both" else last[channel], studio._epoch, confirm_lock)
+            return self.snapshot()
+
+    def edit(self, channel):
+        if channel not in ("mouse", "keyboard"):
+            return
+        self._studio.stop(channel)
+        self.open_studio()
+        self._studio._window.evaluate_js(
+            f"window.dispatchEvent(new CustomEvent('studio-edit', {{detail: '{channel}'}}))")
 
     def dismiss(self):
         self._dismissed = True
@@ -42,7 +78,8 @@ class MonitorBridge:
     def _enter_compact(self):
         self._explicit = True
         self._dismissed = False
-        self._studio._window.minimize()
+        if self._main_hwnd and not win32gui.IsIconic(self._main_hwnd):
+            win32gui.ShowWindow(self._main_hwnd, win32con.SW_SHOWMINNOACTIVE)
         self._sync_visibility()
 
     def _sync_visibility(self):
@@ -62,7 +99,7 @@ class MonitorBridge:
     def _attach(self, main, html, restrict_navigation):
         window = self._window = webview.create_window(
             "AutoInput Studio · Monitor", html=html, js_api=self,
-            width=370, height=302, min_size=(320, 260), resizable=False,
+            width=394, height=354, min_size=(320, 320), resizable=False,
             frameless=True, easy_drag=False, on_top=True, hidden=True, focus=False,
             background_color="#242528",
         )

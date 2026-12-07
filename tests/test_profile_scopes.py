@@ -14,6 +14,7 @@ class ProfileScopeTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.api = DesktopAPI()
+        self.api._wm.input_pause = Mock(return_value=None)
         self.api._profiles = ProfileStore(Path(folder.name) / "profiles.db")
         self.api._mouse._send_click = Mock(return_value=True)
         self.api._keyboard._press_key_default = Mock()
@@ -34,12 +35,26 @@ class ProfileScopeTests(unittest.TestCase):
         self.assertFalse(self.api._mouse.is_clicking)
         self.assertTrue(self.api._keyboard.is_running)
         self.api._key(Key.f9)
-        self.assertFalse(self.api._keyboard.is_running)
+        self.assertEqual(self.api.status()["keyboard_status"], "user_paused")
 
     def test_invalid_keyboard_does_not_start_mouse(self):
         with self.assertRaisesRegex(ValueError, "EMPTY_KEYS"):
             self.api.start("both", {"mouse": self.mouse, "keyboard": {**self.keyboard, "keys": []}}, 0)
         self.api._mouse._send_click.assert_not_called()
+
+    def test_quick_save_keeps_unedited_channel_and_rejects_stale_revision(self):
+        settings = {"mouse": self.mouse, "keyboard": self.keyboard}
+        first, = self.api.save_profile("Coleta", settings, False)["profiles"]
+        changed = {**self.mouse, "button": "right"}
+        second, = self.api.update_profile("Coleta", first["revision"], {"mouse": changed}, True)
+        self.assertEqual(second["scope"], "both")
+        self.assertEqual(self.api._profiles.load("Coleta"), {**settings, "mouse": changed})
+        with self.assertRaisesRegex(ValueError, "PROFILE_CHANGED"):
+            self.api.update_profile("Coleta", first["revision"], {"keyboard": self.keyboard}, True)
+        latest = {"mouse": self.mouse, "keyboard": {**self.keyboard, "interval": .5}}
+        self.api.update_profile("Coleta", second["revision"], latest, True)
+        self.assertEqual(self.api._profiles.load("Coleta"), latest)
+        self.assertEqual(self.api._profiles.names(), ["Coleta"])
 
     def test_join_an_active_mouse_run_without_restarting_it(self):
         self.api.start("mouse", self.mouse, 0)

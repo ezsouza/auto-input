@@ -4,6 +4,7 @@ Gerencia a lógica de automação de teclado
 """
 import threading
 from core.input_history import InputHistory
+from core.run_control import RunControl
 import time
 import pywintypes
 import win32gui
@@ -23,10 +24,14 @@ class AutoKeyboard:
         self._stop_event = threading.Event()
         self.keys_sequence = []
         self.history = InputHistory()
+        self.control = RunControl(self.history, self._stop_event)
         self.target = None
-        self.status = "idle"
         self.sequences = 0
         
+    @property
+    def status(self):
+        return self.history.state
+
     def set_keys_sequence(self, keys_list):
         """Define a sequência de teclas a serem pressionadas"""
         self.keys_sequence = keys_list
@@ -37,9 +42,10 @@ class AutoKeyboard:
             return False
         
         self._stop_event.clear()
-        self.history.reset()
+        self.control.paused.clear()
+        self.history.reset(interval)
         self.target = target_window
-        self.status = "running"
+        self.history.set_state(self.window_manager.input_pause(target_window) or "running")
         self.sequences = 0
         self.is_running = True
         self.keyboard_thread = threading.Thread(
@@ -62,12 +68,13 @@ class AutoKeyboard:
         duration = press_duration if use_custom_press else 0
         completed = index = 0
         try:
-            while not self._stop_event.is_set() and (count == 0 or completed < count):
+            while (count == 0 or completed < count) and self.control.checkpoint():
                 if target is not None and not self.window_manager.get_window_hwnd(target):
-                    self.status = "target_missing"
+                    self.history.set_state("target_missing")
                     break
-                if not self.window_manager.is_window_active(target):
-                    self.status = "waiting_focus"
+                pause = self.window_manager.input_pause(target)
+                if pause:
+                    self.history.set_state(pause)
                     self._stop_event.wait(0.1)
                     continue
                 if target is None:
@@ -75,19 +82,29 @@ class AutoKeyboard:
                 else:
                     sent = self._send_target_key(target, keys[index], duration)
                 if not sent:
-                    self.status = "send_failed"
-                    self._stop_event.wait(interval)
+                    self.history.set_state(self.window_manager.input_pause(target) or "send_failed")
+                    self.control.delay(min(interval, .1))
                     continue
-                self.status = "running"
+                self.history.set_state("running")
                 self.history.record()
                 index += 1
                 if index == len(keys):
                     index = 0
                     completed += 1
                     self.sequences = completed
-                self._stop_event.wait(interval)
+                if not count or completed < count:
+                    self.control.delay(interval, self._observe_destination if interval > .1 else None)
         finally:
+            if self.status not in ("target_missing", "send_failed"):
+                self.history.set_state("stopped")
             self.is_running = False
+
+    def _observe_destination(self):
+        if self.target and not self.window_manager.get_window_hwnd(self.target):
+            self.history.set_state("target_missing")
+            self._stop_event.set()
+        else:
+            self.history.set_state(self.window_manager.input_pause(self.target) or "running")
 
     def _send_target_key(self, target, key, duration):
         hwnd = self.window_manager.get_window_hwnd(target)
@@ -98,7 +115,7 @@ class AutoKeyboard:
         flags = 1 | (scan << 16)
         try:
             win32gui.SendMessageTimeout(hwnd, win32con.WM_KEYDOWN, vk, flags, win32con.SMTO_ABORTIFHUNG, 150)
-            self._stop_event.wait(duration or 0.01)
+            self._hold(duration or 0.01)
             if not self.window_manager.get_window_hwnd(target):
                 return False
             win32gui.SendMessageTimeout(hwnd, win32con.WM_KEYUP, vk, flags | (3 << 30), win32con.SMTO_ABORTIFHUNG, 150)
@@ -109,23 +126,25 @@ class AutoKeyboard:
     def _press_key_default(self, key, press_duration):
         """Método padrão para pressionar tecla usando pynput"""
         try:
-            if hasattr(key, 'char') and key.char:
-                self.keyboard_controller.press(key.char)
-            else:
-                self.keyboard_controller.press(key)
-            
-            if press_duration > 0:
-                self._stop_event.wait(press_duration)
-            else:
-                time.sleep(0.01)
-            
-            if hasattr(key, 'char') and key.char:
-                self.keyboard_controller.release(key.char)
-            else:
-                self.keyboard_controller.release(key)
+            if self.control.paused.is_set() or self.window_manager.input_pause(None):
+                return False
+            value = getattr(key, "char", None) or key
+            self.keyboard_controller.press(value)
+            try:
+                self._hold(press_duration or .01)
+            finally:
+                self.keyboard_controller.release(value)
             return True
         except (OSError, ValueError, pywintypes.error):
             return False
+
+    def _hold(self, seconds):
+        deadline = time.monotonic() + seconds
+        while (remaining := deadline - time.monotonic()) > 0:
+            if self._stop_event.wait(min(remaining, .025)) or self.control.paused.is_set():
+                break
+            if self.window_manager.input_pause(self.target):
+                break
     
     def _get_virtual_key_code(self, key):
         """Obtém o código virtual da tecla"""

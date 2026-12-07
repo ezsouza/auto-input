@@ -1,167 +1,172 @@
 .run-monitor {
-  background: var(--paper);
+  --mouse-ink: var(--nav-accent);
+  --key-ink: #28798a;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100vh;
-  padding: 10px 14px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  background: var(--paper);
 }
-.run-monitor header,
-.monitor-grip,
-.monitor-channel {
+:root[data-theme="dark"] .run-monitor { --key-ink: #87cfd7; }
+
+.run-monitor header, .monitor-grip, .monitor-actions, .pulse-panel figcaption {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .monitor-grip {
   flex: 1;
+  min-width: 0;
   align-self: stretch;
   cursor: move;
 }
-.monitor-grip svg {
-  color: var(--nav-accent);
+.monitor-grip svg { color: var(--mouse-ink); }
+.monitor-grip h1 { font-size: 15px; letter-spacing: -.035em; line-height: 1.1; }
+.run-monitor .icon-btn { width: 26px; height: 26px; }
+.run-monitor .monitor-update { padding: 3px; min-height: 26px; color: var(--nav-accent); }
+.run-monitor .monitor-open {
+  padding: 4px 7px;
+  min-height: 26px;
+  font-size: 11px;
+  gap: 5px;
 }
-.monitor-grip h1 {
-  font-size: 15px;
-  letter-spacing: -0.035em;
-}
-.run-monitor .icon-btn {
-  width: 26px;
-  height: 26px;
+.run-monitor .monitor-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 0;
+  scrollbar-width: thin;
 }
 .monitor-numbers {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: 10px 0;
-  border-block: 1px solid var(--line);
+  margin-block: 12px;
 }
 .monitor-numbers > div {
   min-width: 0;
-  padding-inline: 7px;
-  border-right: 1px solid var(--line);
+  padding-inline: 8px;
+  border-left: 1px solid var(--line);
 }
-.monitor-numbers > div:first-child {
-  padding-left: 0;
-}
-.monitor-numbers > div:last-child {
-  border: 0;
-}
-.monitor-numbers strong,
-.monitor-numbers small,
-.monitor-channel small {
-  display: block;
-}
+.monitor-numbers > div:first-child { padding-left: 0; border: 0; }
+.monitor-numbers strong, .monitor-numbers small { display: block; }
 .monitor-numbers strong {
-  font-size: clamp(18px, 6.5vw, 26px);
-  letter-spacing: -0.055em;
+  font-size: 24px;
+  line-height: 1.05;
+  letter-spacing: -.055em;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
 }
-.monitor-numbers small,
-.monitor-channel small {
+.monitor-numbers small, .pulse-panel figcaption small, .lane-target,
+.lane-state, .lane-details dt {
+  color: var(--muted);
   font-size: 10px;
-  color: var(--muted);
 }
-.monitor-channel {
-  min-height: 31px;
-  font-size: 12px;
-}
-.monitor-channel > div {
-  flex: 1;
-  min-width: 0;
-}
-.monitor-channel small {
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.monitor-channel span {
-  font-size: 11px;
-  color: var(--muted);
-}
-.monitor-channel span::before {
-  content: "";
-  display: inline-block;
-  vertical-align: middle;
-  margin-right: 5px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #999;
-}
-.monitor-channel[data-state="running"] span::before {
-  background: #71a741;
-}
-.monitor-channel:not([data-state="running"], [data-state="stopped"])
-  span::before {
-  background: #be8a3d;
-}
-.run-monitor footer {
-  margin-top: auto;
-  align-self: flex-end;
-}
-.run-monitor footer .btn {
-  min-height: 28px;
-  padding: 4px 9px;
-}
-.activity-pulse {
-  --mouse-trace: #527e22;
-  --key-trace: #28798a;
-  display: flex;
-  gap: 7px;
-  padding: 3px 7px;
+.monitor-numbers small { margin-top: 3px; line-height: 1.15; }
+
+.pulse-panel {
+  margin: 0;
+  padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 10px;
   background: var(--soft);
 }
-:root[data-theme="dark"] .activity-pulse {
-  --mouse-trace: #bce681;
-  --key-trace: #87cfd7;
+.pulse-panel figcaption {
+  min-height: 30px;
+  font-size: 12px;
 }
-.pulse-key {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-around;
+.pulse-panel figcaption small { font-variant-numeric: tabular-nums; }
+.pulse-panel figcaption .btn, .lane-heading .btn {
+  min-height: 24px;
+  padding: 2px 6px;
+  font-size: 11px;
+  line-height: 1;
 }
-.pulse-key svg:first-child {
-  color: var(--mouse-trace);
+.pulse-panel figcaption .btn { margin-left: auto; }
+.pulse-lane {
+  --trace: var(--mouse-ink);
+  border-top: 1px solid var(--line);
+  padding: 4px 0 5px;
 }
-.pulse-key svg:last-child {
-  color: var(--key-trace);
+.pulse-lane[data-channel="keyboard"] { --trace: var(--key-ink); }
+.lane-heading {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 5px;
 }
-.activity-pulse > svg {
-  min-width: 0;
-  width: 0;
-  flex: 1;
-  height: 42px;
+.lane-heading > svg { color: var(--trace); }
+.lane-heading strong { font-size: 12px; }
+.lane-target, .lane-state {
   overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.activity-pulse path {
-  fill: none;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
+.lane-state { max-width: 145px; }
+.lane-state::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 4px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--muted);
 }
-.activity-pulse .pulse-baselines {
-  stroke: var(--muted);
-  stroke-width: 0.6;
-  opacity: 0.4;
+.pulse-lane[data-state="running"] .lane-state::before { background: var(--mouse-ink); }
+.pulse-lane:not([data-state="running"], [data-state="stopped"]) .lane-state::before { background: #b58334; }
+.lane-heading .edit-channel { width: 24px; padding: 0; }
+.edit-channel svg { width: 13px; height: 13px; }
+.lane-plot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
 }
-.mouse-trace {
-  stroke: var(--mouse-trace);
+.activity-pulse {
+  display: block;
+  width: 100%;
+  height: 24px;
 }
-.keyboard-trace {
-  stroke: var(--key-trace);
+.activity-pulse path { fill: none; stroke-linejoin: round; }
+.pulse-baseline { stroke: var(--line); stroke-width: 1; }
+.input-trace { stroke: var(--trace); stroke-width: 1.5; }
+.pause-trace { stroke: var(--muted); stroke-width: 3; }
+.plot-value, .lane-details dd {
+  color: var(--ink);
+  font-weight: 580;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
-@media (max-height: 310px) {
-  .run-monitor {
-    padding: 7px 12px;
-    gap: 3px;
-  }
-  .monitor-numbers {
-    padding: 6px 0;
-  }
-  .monitor-channel {
-    min-height: 27px;
-  }
+.plot-value { min-width: 44px; text-align: right; }
+.plot-value small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+.lane-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.15fr;
+  gap: 6px;
+  margin: 1px 0 0;
+}
+.lane-details dt, .lane-details dd { margin: 0; line-height: 1.2; }
+.lane-details dd { overflow-wrap: anywhere; }
+.run-monitor footer {
+  padding-top: 9px;
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.run-monitor footer small {
+  display: block;
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+.run-monitor footer [role="alert"] { color: var(--warn); }
+.monitor-actions { justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.monitor-actions .btn { min-height: 30px; padding: 4px 10px; gap: 5px; }
+@media (max-width: 350px), (max-height: 330px) {
+  .run-monitor { padding: 9px 11px; }
+  .monitor-numbers { margin-block: 8px; }
+  .monitor-numbers strong { font-size: 21px; }
+  .lane-state { max-width: 108px; }
+  .monitor-actions .btn { padding-inline: 6px; font-size: 11px; }
 }
