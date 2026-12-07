@@ -5,11 +5,16 @@ import {
   ExternalLink,
   Keyboard,
   MousePointer2,
+  Pause,
+  Pencil,
+  Play,
   Square,
   X,
 } from "lucide-react";
+import { Button } from "./ui";
 import "./studio.css";
 import "./monitor.css";
+import { errorText } from "./errors";
 
 const strings = {
   title: ["Monitor de execução", "Run monitor", "Monitor de ejecución"],
@@ -21,9 +26,18 @@ const strings = {
   studio: ["Abrir Studio", "Open Studio", "Abrir Studio"],
   close: ["Fechar monitor", "Close monitor", "Cerrar monitor"],
   stop: ["Parar tudo", "Stop all", "Detener todo"],
-  clicks: ["Cliques enviados", "Clicks sent", "Clics enviados"],
+  resume: ["Continuar", "Resume", "Continuar"],
+  pauseRun: ["Pausar", "Pause", "Pausar"],
+  restart: ["Iniciar novamente", "Start again", "Volver a iniciar"],
+  configure: ["Configurar execução", "Configure run", "Configurar ejecución"],
+  edit: ["Editar", "Edit", "Editar"],
+  stopEdit: ["Parar e editar", "Stop and edit", "Detener y editar"],
+  confirmLock: ["Travar cursor e iniciar? F9 libera o mouse.", "Lock cursor and start? F9 releases it.", "¿Bloquear el cursor e iniciar? F9 lo libera."],
+  cancel: ["Cancelar", "Cancel", "Cancelar"],
+  user_paused: ["Pausado por você", "Paused by you", "En pausa manual"],
+  clicks: ["Cliques", "Clicks", "Clics"],
   rate: ["Cliques/s", "Clicks/s", "Clics/s"],
-  batches: ["Lotes concluídos", "Batches finished", "Lotes completos"],
+  batches: ["Lotes", "Batches", "Lotes"],
   sequences: ["Sequências", "Sequences", "Secuencias"],
   mouse: ["Mouse", "Mouse", "Ratón"],
   keyboard: ["Teclado", "Keyboard", "Teclado"],
@@ -50,6 +64,15 @@ const strings = {
     "Esperando soltar el botón",
   ],
   batch_wait: ["Pausa entre lotes", "Between batches", "Pausa entre lotes"],
+  studio_protected: ["Studio protegido", "Studio protected", "Studio protegido"],
+  interval: ["Intervalo", "Interval", "Intervalo"],
+  lastGap: ["Último intervalo", "Last gap", "Último intervalo"],
+  lastPause: ["Última pausa", "Last pause", "Última pausa"],
+  pause: ["Pausa", "Pause", "Pausa"],
+  chart: ["Atividade", "Activity", "Actividad"],
+  details: ["Detalhes", "Details", "Detalles"],
+  graph: ["Gráfico", "Chart", "Gráfico"],
+  recent: ["Últimos", "Last", "Últimos"],
   target_missing: [
     "Parado · janela fechada",
     "Stopped · window closed",
@@ -85,11 +108,10 @@ function trace(bins, baseline) {
     .join(" ");
 }
 
-function ActivityPulse({ pulse, label }) {
+function ActivityPulse({ pulse, channel, label }) {
   const traces = useRef(null);
   useLayoutEffect(() => {
-    if (!pulse || (!pulse.mouse.some(Boolean) && !pulse.keyboard.some(Boolean)))
-      return;
+    if (!pulse) return;
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
     let scroll;
     function move() {
@@ -113,35 +135,25 @@ function ActivityPulse({ pulse, label }) {
   }, [pulse]);
   const width = (pulse?.mouse.length ?? 48) * binWidth;
   return (
-    <div className="activity-pulse" role="img" aria-label={label} title={label}>
-      <div className="pulse-key" aria-hidden="true">
-        <MousePointer2 size={12} />
-        <Keyboard size={12} />
-      </div>
-      <svg
-        viewBox={`0 0 ${width} 42`}
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <path
-          className="pulse-baselines"
-          d={`M0 11 H${width} M0 32 H${width}`}
-        />
-        <g ref={traces}>
-          <path className="mouse-trace" d={trace(pulse?.mouse ?? [], 11)} />
-          <path
-            className="keyboard-trace"
-            d={trace(pulse?.keyboard ?? [], 32)}
-          />
-        </g>
-      </svg>
-    </div>
+    <svg className="activity-pulse" role="img" aria-label={label}
+      viewBox={`0 0 ${width} 22`} preserveAspectRatio="none">
+      <path className="pulse-baseline" d={`M0 11 H${width}`} />
+      <g ref={traces}>
+        <path className="pause-trace" d={(pulse?.[channel + "Pauses"] ?? []).map((paused, i) =>
+          paused ? `M${i * binWidth} 11h${binWidth - 1}` : "").join(" ")} />
+        <path className="input-trace" d={trace(pulse?.[channel] ?? [], 11)} />
+      </g>
+    </svg>
   );
 }
 
 function RunMonitor() {
   const [data, setData] = useState(null),
-    [offline, setOffline] = useState(false);
+    [offline, setOffline] = useState(false),
+    [pending, setPending] = useState(false),
+    [confirmLock, setConfirmLock] = useState(false),
+    [details, setDetails] = useState(false),
+    [error, setError] = useState("");
   useEffect(() => {
     let disposed = false,
       pending = false,
@@ -192,13 +204,22 @@ function RunMonitor() {
   }, [prefs?.theme, prefs?.language]);
   const lang = { "en-US": 1, "es-ES": 2 }[prefs?.language] ?? 0;
   const t = (key) => strings[key][lang];
-  const call = async (method) => {
+  const duration = (s) => s < 1
+    ? Math.round(s * 1000).toLocaleString(prefs?.language) + " ms"
+    : s.toLocaleString(prefs?.language, { maximumFractionDigits: 1 }) + " s";
+  const call = async (method, ...args) => {
+    if (pending) return;
+    setPending(true);
+    setError("");
     try {
-      await window.pywebview.api[method]();
-    } catch {
-      setOffline(true);
-    }
+      const next = await window.pywebview.api[method](...args);
+      if (next?.pulse) setData(next);
+    } catch (e) {
+      setError(e?.message ?? "UNKNOWN");
+    } finally { setPending(false); }
   };
+  const armed = data?.mouse.armed || data?.keyboard.armed;
+  const paused = [data?.mouse, data?.keyboard].some(item => item?.armed && item.state === "user_paused");
   return (
     <div className="run-monitor">
       <header>
@@ -207,12 +228,13 @@ function RunMonitor() {
           <h1>{t("title")}</h1>
         </div>
         <button
-          className="icon-btn"
+          className="btn monitor-open"
           aria-label={t("studio")}
           title={t("studio")}
           onClick={() => call("open_studio")}
         >
           <ExternalLink size={16} />
+          {t("studio")}
         </button>
         <button
           className="icon-btn"
@@ -223,46 +245,86 @@ function RunMonitor() {
           <X size={17} />
         </button>
       </header>
+      <main className="monitor-body">
       <div className="monitor-numbers">
         {["clicks", "rate", "batches", "sequences"].map((key) => (
           <div key={key}>
-            <strong>
+            <strong title={data && !offline ? data[key].toLocaleString(prefs.language) : undefined}>
               {data && !offline
-                ? data[key].toLocaleString(prefs.language)
+                ? data[key].toLocaleString(prefs.language, data[key] >= 100000 ? {notation: "compact"} : {})
                 : "—"}
             </strong>
             <small>{t(key)}</small>
           </div>
         ))}
       </div>
-      <ActivityPulse
-        pulse={offline ? null : data?.pulse}
-        label={t("activity")}
-      />
-      {["mouse", "keyboard"].map((channel) => {
-        const item = data?.[channel];
-        const state = offline ? "offline" : (item?.state ?? "connecting");
-        const Icon = channel === "mouse" ? MousePointer2 : Keyboard;
-        return (
-          <div className="monitor-channel" key={channel} data-state={state}>
-            <Icon size={15} />
-            <div>
-              <strong>{t(channel)}</strong>
-              {item?.target && <small title={item.target}>{item.target}</small>}
-            </div>
-            <span role="status">{t(state)}</span>
-          </div>
-        );
-      })}
+      <figure className="pulse-panel">
+        <figcaption>
+          <strong>{t("chart")}</strong>
+          <small>{t("recent")} {duration(data?.pulse ? data.pulse.step * data.pulse.mouse.length / 1000 : 4.8)}</small>
+          <Button kind="quiet" aria-controls="pulse-lanes" aria-pressed={details}
+            onClick={() => setDetails(value => !value)}>{t(details ? "graph" : "details")}</Button>
+        </figcaption>
+        <div id="pulse-lanes">
+          {["mouse", "keyboard"].map(channel => {
+            const item = data?.[channel];
+            const state = offline ? "offline" : (item?.state ?? "connecting");
+            const timing = offline ? null : item?.timing;
+            const waiting = item?.armed && timing?.pausedFor != null;
+            const gapLabel = timing?.lastGap != null ? "lastGap" : "interval";
+            const gap = timing?.lastGap ?? timing?.interval;
+            const wait = waiting ? duration(timing.pausedFor) +
+              (state === "batch_wait" && timing.batchPause != null ? " / " + duration(timing.batchPause) : "") : null;
+            const Icon = channel === "mouse" ? MousePointer2 : Keyboard;
+            const editLabel = t(item?.armed ? "stopEdit" : "edit") + " · " + t(channel);
+            const readoutLabel = wait ? t("pause") : t(gapLabel);
+            const readout = wait ?? (gap != null ? duration(gap) : "—");
+            return (
+              <section className="pulse-lane" data-channel={channel} data-state={state} key={channel}>
+                <div className="lane-heading">
+                  <Icon size={14} aria-hidden="true"/>
+                  <strong>{t(channel)}</strong>
+                  <small className="lane-target" title={item?.target}>{item?.target}</small>
+                  <span className="lane-state" role="status" title={t(state)}>{t(state)}</span>
+                  <Button className="edit-channel" kind="quiet" icon={Pencil}
+                    title={editLabel} aria-label={editLabel} disabled={pending || offline}
+                    onClick={() => call("edit", channel)} />
+                </div>
+                {details ? <dl className="lane-details">
+                  {[
+                    [t("interval"), timing?.interval == null ? "—" : duration(timing.interval)],
+                    [t("lastGap"), timing?.lastGap == null ? "—" : duration(timing.lastGap)],
+                    [t(waiting ? "pause" : "lastPause"), wait ?? (timing?.lastPause == null ? "—" : duration(timing.lastPause))],
+                  ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+                </dl> : <div className="lane-plot">
+                  <ActivityPulse pulse={offline ? null : data?.pulse} channel={channel} label={t("activity") + " · " + t(channel)} />
+                  <span className="plot-value" title={readoutLabel + " · " + readout}>
+                    {gap != null || wait ? <small>{readoutLabel}</small> : null} {readout}
+                  </span>
+                </div>}
+              </section>
+            );
+          })}
+        </div>
+      </figure>
+      </main>
       <footer>
-        <button
-          className="btn"
-          disabled={offline || !(data?.mouse.armed || data?.keyboard.armed)}
-          onClick={() => call("stop_all")}
-        >
-          <Square size={12} />
-          {t("stop")} <kbd>F9</kbd>
-        </button>
+        {error && <small role="alert">{errorText(error, (...labels) => labels[lang])}</small>}
+        {confirmLock && !armed && <small>{t("confirmLock")}</small>}
+        <div className="monitor-actions">
+        {armed ? <>
+          <button className="btn" disabled={pending || offline} onClick={() => call("stop_all")}>
+            <Square size={12}/>{t("stop")}</button>
+          <button className="btn primary" disabled={pending || offline} onClick={() => call(paused ? "resume_all" : "pause_all")}>
+            {paused ? <Play size={12}/> : <Pause size={12}/>}
+            {t(paused ? "resume" : "pauseRun")} <kbd>{paused ? "F8" : "F9"}</kbd></button>
+        </> : confirmLock ? <>
+          <button className="btn" onClick={() => setConfirmLock(false)}>{t("cancel")}</button>
+          <button className="btn primary" disabled={pending || offline} onClick={() => { setConfirmLock(false); call("restart", true); }}>{t("restart")}</button>
+        </> : <button className="btn primary" disabled={pending || offline || !data}
+          onClick={() => data.canRestart ? data.restartLocksCursor ? setConfirmLock(true) : call("restart") : call("open_studio")}>
+          <Play size={12}/>{t(data?.canRestart ? "restart" : "configure")}</button>}
+        </div>
       </footer>
     </div>
   );

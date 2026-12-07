@@ -14,6 +14,7 @@ class ProfileScopeTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.api = DesktopAPI()
+        self.api._wm.input_pause = Mock(return_value=None)
         self.api._profiles = ProfileStore(Path(folder.name) / "profiles.db")
         self.api._mouse._send_click = Mock(return_value=True)
         self.api._keyboard._press_key_default = Mock()
@@ -34,7 +35,7 @@ class ProfileScopeTests(unittest.TestCase):
         self.assertFalse(self.api._mouse.is_clicking)
         self.assertTrue(self.api._keyboard.is_running)
         self.api._key(Key.f9)
-        self.assertFalse(self.api._keyboard.is_running)
+        self.assertEqual(self.api.status()["keyboard_status"], "user_paused")
 
     def test_invalid_keyboard_does_not_start_mouse(self):
         with self.assertRaisesRegex(ValueError, "EMPTY_KEYS"):

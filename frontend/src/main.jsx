@@ -250,6 +250,17 @@ function App() {
     mark((previous) => ({ ...previous, [page]: true }));
   };
   useEffect(() => {
+    const editFromMonitor = async ({ detail }) => {
+      if (detail !== "mouse" && detail !== "keyboard") return;
+      if (editingRef.current && !editingRef.current.draft[detail]) return;
+      try { status(await api().status()); } catch (e) { report(e); }
+      go(detail);
+      setFocusSettings(true);
+    };
+    window.addEventListener("studio-edit", editFromMonitor);
+    return () => window.removeEventListener("studio-edit", editFromMonitor);
+  }, [status, report]);
+  useEffect(() => {
     if (focusSettings && !busy && settingsPanel.current) {
       settingsPanel.current.focus({ preventScroll: true });
       settingsPanel.current.closest("main").scrollTo({ top: 0 });
@@ -503,6 +514,8 @@ function App() {
     target_missing: t("Janela fechada", "Window closed", "Ventana cerrada"),
     send_failed: t("Falha no envio", "Input failed", "Error de envío"),
     waiting_focus: t("Aguardando foco", "Waiting for focus"),
+    studio_protected: t("Studio protegido", "Studio protected", "Studio protegido"),
+    user_paused: t("Pausado por você", "Paused by you", "En pausa manual"),
     waiting_point: t("Aguardando posição", "Waiting for position"),
     waiting_release: t("Solte o botão do mouse", "Release the mouse button"),
     cursor_moved: t("Cursor fora da área", "Cursor outside area"),
@@ -729,12 +742,20 @@ function App() {
               {boot ? stateLabel : t("Conectando", "Connecting")}
             </span>
             <span className="tool-sep" />
+            {active && (
+              <button className="stopall" onClick={() => api()[
+                [run.status, run.keyboard_status].includes("user_paused") ? "resume_all" : "pause_all"
+              ]().then(status).catch(report)}>
+                {[run.status, run.keyboard_status].includes("user_paused")
+                  ? <><kbd>F8</kbd>{t("Continuar", "Resume", "Continuar")}</>
+                  : <><kbd>F9</kbd>{t("Pausar", "Pause", "Pausar")}</>}
+              </button>
+            )}
             <button
               className="stopall"
               disabled={!active && !run.capture}
               onClick={() => api().stop("all").then(status).catch(report)}
             >
-              <kbd>F9</kbd>
               {t("Parar tudo", "Stop all")}
             </button>
           </div>
@@ -836,6 +857,14 @@ function App() {
               >
                 <X size={15} />
               </button>
+            </div>
+          )}
+          {[run.status, run.keyboard_status].includes("studio_protected") && (
+            <div className="update" role="status">
+              <Info size={17} />
+              <span>{t("O Studio bloqueia a entrada automática na própria interface. Para continuar, ative o destino. Para cliques, mova também o cursor até ele.",
+                "Studio blocks automated input on its own interface. To continue, activate the destination. For clicks, also move the pointer there.",
+                "Studio bloquea la entrada automática en su propia interfaz. Para continuar, activa el destino. Para los clics, mueve también el cursor allí.")}</span>
             </div>
           )}
           {release && (
@@ -1086,8 +1115,9 @@ function App() {
                 [
                   t("Perfis e parada", "Profiles and stopping"),
                   t(
-                    "Salve o mouse, o teclado ou ambos. Iniciar ambos executa as duas configurações. F9 interrompe as duas, mesmo com outra janela ativa.",
-                    "Save mouse, keyboard or both. Start both runs the two configurations. F9 stops both, even in another window.",
+                    "F9 pausa o mouse e o teclado. F8 continua do ponto da pausa, mesmo com outra janela ativa.",
+                    "F9 pauses mouse and keyboard. F8 resumes where you paused, even in another window.",
+                    "F9 pausa el ratón y el teclado. F8 continúa desde la pausa, incluso en otra ventana.",
                   ),
                 ],
               ].map(([h, p]) => (
@@ -1151,8 +1181,9 @@ function App() {
           ))}
           <p className="support">
             {t(
-              "F9 interrompe as duas automações.",
-              "F9 stops both automations.",
+              "F9 pausa as duas automações. F8 continua.",
+              "F9 pauses both automations. F8 resumes.",
+              "F9 pausa ambas automatizaciones. F8 continúa.",
             )}
           </p>
           {error && (
@@ -1196,8 +1227,9 @@ function App() {
             )}
             <kbd>F9</kbd>
             {t(
-              " a qualquer momento para parar e liberar o mouse.",
-              " at any time to stop and release it.",
+              " para pausar e liberar o mouse. F8 continua e reativa a trava na janela de destino.",
+              " to pause and release the pointer. F8 resumes and locks it again in the target window.",
+              " para pausar y liberar el cursor. F8 continúa y vuelve a bloquearlo en la ventana de destino.",
             )}
           </p>
           <div className="dialog-foot">

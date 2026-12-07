@@ -47,11 +47,14 @@ class CursorAreaLock:
             _set_clip(bounds)
             self.bounds = bounds
 
+    def unclip(self):
+        if self.bounds is not None:
+            _set_clip(None)
+            self.bounds = None
+
     def release(self):
         try:
-            if self.bounds is not None:
-                _set_clip(None)
-                self.bounds = None
+            self.unclip()
         finally:
             if self.previous_dpi:
                 _set_dpi_context(self.previous_dpi)
