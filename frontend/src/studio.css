@@ -891,7 +891,10 @@ h3 {
   color: var(--muted);
   margin-top: 4px;
 }
-.profile-summary > .btn {
+.profile-save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
   margin-top: 15px;
 }
 .profile-summary .panel-head {

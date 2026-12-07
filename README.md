@@ -96,6 +96,8 @@ Em **Macro de teclado**, use **Capturar tecla** para montar a sequência, defina
 
 Em **Perfis**, use **Editar**, **Renomear** ou **Excluir** para gerenciar um perfil. A exclusão pede confirmação. Para combinar dois perfis salvos, escolha **Executar mouse e teclado** e selecione cada configuração.
 
+Depois de carregar um perfil, altere a configuração e clique em **Salvar alterações** no cartão **Perfil atual**. Em perfis combinados, o Studio salva os canais modificados que pertencem àquele perfil. Para criar uma cópia com outro nome, use **Salvar como…**.
+
 Use **Iniciar ambos** para executar o mouse e o teclado juntos após configurar a sequência de teclas. A barra lateral mostra o perfil carregado e o estado de execução de cada automação. **F9** para as duas. Também é possível importar e exportar configurações JSON.
 
 Na barra superior ou em **Preferências**, selecione **Sistema** para acompanhar o Windows, **Claro** ou **Escuro**. Em **Preferências**, os botões com bandeiras alternam entre português, inglês e espanhol. O Studio guarda as escolhas para a próxima abertura.

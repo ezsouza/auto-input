@@ -79,6 +79,7 @@ function App() {
   const [profiles, listProfiles] = useState([]),
     [profile, setProfile] = useState({ mouse: "", keyboard: "" }),
     [modified, mark] = useState({ mouse: false, keyboard: false });
+  const loadedRevisions = useRef({});
   const [scope, setScope] = useState("both"),
     [filter, setFilter] = useState("all");
   const [smallWindow, setSmallWindow] = useState(compactViewport.matches);
@@ -255,8 +256,10 @@ function App() {
       setFocusSettings(false);
     }
   }, [focusSettings, busy, page]);
-  function assignProfile(data, label) {
+  function assignProfile(data, label, catalog = profiles) {
     const channels = ["mouse", "keyboard"].filter((channel) => data[channel]);
+    const revision = catalog.find(item => item.name === label)?.revision;
+    for (const channel of channels) loadedRevisions.current[channel] = revision;
     setProfile((previous) => ({
       ...previous,
       ...Object.fromEntries(channels.map((channel) => [channel, label])),
@@ -309,21 +312,21 @@ function App() {
   }
   function saveEdit() {
     task(async () => {
-      listProfiles(
-        await api().update_profile(
-          editing.name,
-          editing.revision,
-          editing.draft,
-        ),
+      const catalog = await api().update_profile(
+        editing.name,
+        editing.revision,
+        editing.draft,
       );
-      mark((previous) => ({
-        ...previous,
-        ...Object.fromEntries(
-          Object.keys(editing.draft)
-            .filter((channel) => profile[channel] === editing.name)
-            .map((channel) => [channel, true]),
-        ),
-      }));
+      listProfiles(catalog);
+      const refreshed = {};
+      for (const channel of Object.keys(editing.draft)) {
+        if (profile[channel] === editing.name && !modified[channel] &&
+            loadedRevisions.current[channel] === editing.revision) {
+          loadedRevisions.current[channel] = catalog.find(p => p.name === editing.name)?.revision;
+          refreshed[channel] = editing.draft[channel];
+        }
+      }
+      configure(previous => ({ ...previous, ...refreshed }));
       await closeEditor();
       notify(t("Perfil salvo", "Profile saved"));
     });
@@ -346,6 +349,10 @@ function App() {
             replacement,
           );
       listProfiles(result);
+      for (const channel of ["mouse", "keyboard"]) {
+        if (profile[channel] === selected.name && loadedRevisions.current[channel] === selected.revision)
+          loadedRevisions.current[channel] = result.find(p => p.name === replacement)?.revision;
+      }
       setProfile((previous) =>
         Object.fromEntries(
           Object.entries(previous).map(([channel, value]) => [
@@ -400,7 +407,7 @@ function App() {
   }
   function saveDialog() {
     setScope(auto ? page : "both");
-    setName(profile[page] || "");
+    setName("");
     setConfirm(false);
     show("save");
   }
@@ -415,9 +422,28 @@ function App() {
         return;
       }
       listProfiles(reply.profiles);
-      assignProfile(settings, clean);
+      assignProfile(settings, clean, reply.profiles);
       show(null);
       notify(t("Perfil salvo", "Profile saved"));
+    });
+  }
+  const changedChannels = ["mouse", "keyboard"].filter(channel =>
+    profile[page] && profile[channel] === profile[page] && modified[channel]);
+  function saveLoadedProfile() {
+    task(async () => {
+      const label = profile[page];
+      const revision = loadedRevisions.current[page];
+      if (!revision || changedChannels.some(channel => loadedRevisions.current[channel] !== revision))
+        throw new Error("PROFILE_CHANGED");
+      const settings = Object.fromEntries(changedChannels.map(channel => [channel, config[channel]]));
+      const catalog = await api().update_profile(label, revision, settings, true);
+      listProfiles(catalog);
+      for (const channel of ["mouse", "keyboard"]) {
+        if (profile[channel] === label && loadedRevisions.current[channel] === revision)
+          loadedRevisions.current[channel] = catalog.find(item => item.name === label)?.revision;
+      }
+      assignProfile(settings, label, catalog);
+      notify(t("Perfil atualizado", "Profile updated", "Perfil actualizado"));
     });
   }
   async function preference(patch) {
@@ -868,13 +894,22 @@ function App() {
                     {modified[page] && (
                       <small>{t("Alterações locais", "Local changes")}</small>
                     )}
-                    <Button
-                      icon={Save}
-                      disabled={!boot || busy}
-                      onClick={saveDialog}
-                    >
-                      {t("Salvar como perfil", "Save as profile")}
-                    </Button>
+                    <div className="profile-save-actions">
+                      {profile[page] && (
+                        <Button icon={Save} kind="primary" disabled={busy || !changedChannels.length}
+                          onClick={saveLoadedProfile}>
+                          {t("Salvar alterações", "Save changes", "Guardar cambios")}
+                        </Button>
+                      )}
+                      <Button
+                        icon={profile[page] ? Plus : Save}
+                        disabled={!boot || busy}
+                        onClick={saveDialog}
+                      >
+                        {profile[page] ? t("Salvar como…", "Save as…", "Guardar como…")
+                          : t("Salvar como perfil", "Save as profile")}
+                      </Button>
+                    </div>
                   </section>
                 )}
               </aside>

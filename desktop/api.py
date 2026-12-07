@@ -338,8 +338,11 @@ class DesktopAPI:
         self._profiles.rename(name, revision, new_name)
         return self._profiles.catalog()
 
-    def update_profile(self, name, revision, settings):
-        self._profiles.update(name, revision, portable(settings))
+    def update_profile(self, name, revision, settings, channels_only=False):
+        if channels_only:
+            self._profiles.update_channels(name, revision, portable(settings))
+        else:
+            self._profiles.update(name, revision, portable(settings))
         return self._profiles.catalog()
 
     def delete_profile(self, name, revision):

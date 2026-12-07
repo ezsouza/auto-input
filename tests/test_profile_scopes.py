@@ -41,6 +41,20 @@ class ProfileScopeTests(unittest.TestCase):
             self.api.start("both", {"mouse": self.mouse, "keyboard": {**self.keyboard, "keys": []}}, 0)
         self.api._mouse._send_click.assert_not_called()
 
+    def test_quick_save_keeps_unedited_channel_and_rejects_stale_revision(self):
+        settings = {"mouse": self.mouse, "keyboard": self.keyboard}
+        first, = self.api.save_profile("Coleta", settings, False)["profiles"]
+        changed = {**self.mouse, "button": "right"}
+        second, = self.api.update_profile("Coleta", first["revision"], {"mouse": changed}, True)
+        self.assertEqual(second["scope"], "both")
+        self.assertEqual(self.api._profiles.load("Coleta"), {**settings, "mouse": changed})
+        with self.assertRaisesRegex(ValueError, "PROFILE_CHANGED"):
+            self.api.update_profile("Coleta", first["revision"], {"keyboard": self.keyboard}, True)
+        latest = {"mouse": self.mouse, "keyboard": {**self.keyboard, "interval": .5}}
+        self.api.update_profile("Coleta", second["revision"], latest, True)
+        self.assertEqual(self.api._profiles.load("Coleta"), latest)
+        self.assertEqual(self.api._profiles.names(), ["Coleta"])
+
     def test_join_an_active_mouse_run_without_restarting_it(self):
         self.api.start("mouse", self.mouse, 0)
         thread = self.api._mouse.click_thread

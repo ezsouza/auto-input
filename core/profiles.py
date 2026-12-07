@@ -60,6 +60,15 @@ class ProfileStore:
     def update(self, name, revision, settings):
         self._change("UPDATE profiles SET settings=?", (json.dumps(settings, ensure_ascii=False),), name, revision)
 
+    def update_channels(self, name, revision, settings):
+        try:
+            saved = self.load(name)
+        except KeyError:
+            raise ValueError("PROFILE_CHANGED") from None
+        if not settings or not settings.keys() <= saved.keys():
+            raise ValueError("PROFILE_CHANGED")
+        self.update(name, revision, {**saved, **settings})
+
     def delete(self, name, revision):
         self._change("DELETE FROM profiles", (), name, revision)
 
