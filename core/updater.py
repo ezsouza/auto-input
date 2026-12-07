@@ -2,7 +2,7 @@
 Verificacao de atualizacoes via GitHub Releases.
 
 Ao iniciar, o app consulta a ultima release publicada no repositorio
-(GITHUB_OWNER/GITHUB_REPO). Se houver uma versao mais nova que a instalada,
+pelo identificador permanente. Se houver uma versao mais nova que a instalada,
 exibe um aviso orientando o usuario a baixar a atualizacao.
 
 Usa apenas a biblioteca padrao (urllib) - sem dependencias extras.
@@ -13,9 +13,9 @@ import json
 from urllib.error import URLError, HTTPError
 from urllib.request import Request, urlopen
 
-from version import __version__, GITHUB_OWNER, GITHUB_REPO
+from version import __version__, GITHUB_REPOSITORY_ID
 
-_API_URL = "https://api.github.com/repos/{owner}/{repo}/releases/latest"
+_API_URL = f"https://api.github.com/repositories/{GITHUB_REPOSITORY_ID}/releases/latest"
 _TIMEOUT = 6  # segundos
 
 def _parse_version(value):
@@ -32,11 +32,10 @@ def _is_newer(latest, current):
     return _parse_version(latest) > _parse_version(current)
 
 
-def fetch_latest_release(owner=GITHUB_OWNER, repo=GITHUB_REPO, timeout=_TIMEOUT):
+def fetch_latest_release(timeout=_TIMEOUT):
     """Consulta a ultima release. Retorna dict ou levanta excecao."""
-    url = _API_URL.format(owner=owner, repo=repo)
     req = Request(
-        url,
+        _API_URL,
         headers={
             "Accept": "application/vnd.github+json",
             "User-Agent": "AutoClicker-Updater",
@@ -59,13 +58,13 @@ def fetch_latest_release(owner=GITHUB_OWNER, repo=GITHUB_REPO, timeout=_TIMEOUT)
     return {"version": tag, "page_url": page_url, "download_url": download_url}
 
 
-def check_for_updates(current_version=__version__, owner=GITHUB_OWNER, repo=GITHUB_REPO):
+def check_for_updates(current_version=__version__):
     """
     Retorna o dict da release se houver versao mais nova; caso contrario None.
     Nunca levanta excecao (offline / API indisponivel -> None).
     """
     try:
-        release = fetch_latest_release(owner, repo)
+        release = fetch_latest_release()
     except (URLError, HTTPError, ValueError, OSError):
         return None
     except Exception:
