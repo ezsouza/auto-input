@@ -6,6 +6,8 @@ instalador `.exe` — **não é preciso ter Python** para usar.
 
 ## ⬇️ Download
 
+[Code signing policy](CODE_SIGNING.md) · A versão 1.1.0 aguarda assinatura para distribuição no Windows.
+
 [**› Baixar a última versão (AutoClicker-Setup.exe)**](../../releases/latest)
 
 Todas as versões: [Histórico de releases](../../releases)
