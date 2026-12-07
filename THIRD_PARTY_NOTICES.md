@@ -10,7 +10,6 @@ pertencem aos respectivos autores.
 | React / React DOM | MIT | https://github.com/facebook/react |
 | Radix UI | MIT | https://github.com/radix-ui/primitives |
 | Three.js | MIT | https://github.com/mrdoob/three.js |
-| GSAP e @gsap/react | GSAP Standard License | https://gsap.com/standard-license |
 | Lucide | ISC | https://github.com/lucide-icons/lucide |
 | flag-icons | MIT | https://github.com/lipis/flag-icons |
 | Geist | SIL Open Font License 1.1 | https://github.com/vercel/geist-font |

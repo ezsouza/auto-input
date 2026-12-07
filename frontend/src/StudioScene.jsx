@@ -1,6 +1,4 @@
-import React, { useEffect, useRef } from "react";
-import { gsap } from "gsap";
-import { useGSAP } from "@gsap/react";
+import React, { useEffect, useLayoutEffect, useRef } from "react";
 import {
   AmbientLight,
   Color,
@@ -16,30 +14,32 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
-gsap.registerPlugin(useGSAP);
-
 export function usePageMotion(page, editing) {
   const ref = useRef(null);
-  useGSAP(
-    () => {
-      const media = gsap.matchMedia();
-      media.add("(prefers-reduced-motion: no-preference)", () => {
-        const panels = ref.current.querySelectorAll(
-          ".panel, .instrument, .profile-summary",
-        );
-        if (panels.length)
-          gsap.from(panels, {
-            y: 7,
-            duration: 0.34,
-            stagger: 0.035,
-            ease: "power2.out",
-            clearProps: "transform",
-          });
-      });
-      return () => media.revert();
-    },
-    { scope: ref, dependencies: [page, editing], revertOnUpdate: true },
-  );
+  useLayoutEffect(() => {
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    if (motion.matches || !ref.current) return;
+    const panels = ref.current.querySelectorAll(
+      ".panel, .instrument, .profile-summary",
+    );
+    const animations = Array.from(panels, (panel, index) =>
+      panel.animate(
+        [{ transform: "translateY(7px)" }, { transform: "translateY(0)" }],
+        {
+          duration: 340,
+          delay: index * 35,
+          easing: "cubic-bezier(.2,.65,.3,1)",
+          fill: "backwards",
+        },
+      ),
+    );
+    const cancel = () => animations.forEach((animation) => animation.cancel());
+    motion.addEventListener("change", cancel);
+    return () => {
+      motion.removeEventListener("change", cancel);
+      cancel();
+    };
+  }, [page, editing]);
   return ref;
 }
 
@@ -156,12 +156,13 @@ export function StudioScene({ variant }) {
       camera.updateProjectionMatrix();
       draw();
     };
-    const turn = { angle: 0 };
+    let angle = 0,
+      frame = null;
     let variantKey,
       inView = false,
-      lastFrame = 0;
+      lastFrame = null;
     function pose() {
-      const a = turn.angle;
+      const a = angle;
       stage.position.y = 0.1 * Math.sin(a);
       stage.rotation.set(
         0.16 * Math.sin(a),
@@ -169,32 +170,32 @@ export function StudioScene({ variant }) {
         0.09 * Math.sin(2 * a),
       );
     }
-    const orbit = gsap.to(turn, {
-      angle: 2 * Math.PI,
-      duration: 10,
-      repeat: -1,
-      ease: "none",
-      paused: true,
-      onUpdate: () => {
-        const now = performance.now();
-        if (now - lastFrame < 1000 / 30) return;
+    function animate(now) {
+      if (lastFrame === null) lastFrame = now;
+      const delta = now - lastFrame;
+      if (delta >= 1000 / 30) {
+        angle = (angle + (delta / 10000) * 2 * Math.PI) % (2 * Math.PI);
         lastFrame = now;
         pose();
         draw();
-      },
-    });
+      }
+      frame = requestAnimationFrame(animate);
+    }
     const syncMotion = () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+      lastFrame = null;
       if (motion.matches) {
-        orbit.pause(0);
+        angle = 0;
         pose();
         draw();
-      } else {
-        orbit.paused(
-          !variantKey ||
-            !inView ||
-            document.hidden ||
-            renderer.getContext().isContextLost(),
-        );
+      } else if (
+        variantKey &&
+        inView &&
+        !document.hidden &&
+        !renderer.getContext().isContextLost()
+      ) {
+        frame = requestAnimationFrame(animate);
       }
     };
     controller.current = (key) => {
@@ -202,7 +203,7 @@ export function StudioScene({ variant }) {
       stage.clear();
       stage.add(models.get(key));
       variantKey = key;
-      orbit.pause(0);
+      angle = 0;
       pose();
       draw();
       syncMotion();
@@ -230,7 +231,7 @@ export function StudioScene({ variant }) {
     resize();
     return () => {
       controller.current = null;
-      orbit.kill();
+      if (frame !== null) cancelAnimationFrame(frame);
       visibility.disconnect();
       observer.disconnect();
       motion.removeEventListener("change", syncMotion);
