@@ -1,14 +1,14 @@
-# Auto Clicker e Macro Keyboard
+# AutoInput Studio
 
-Aplicação Windows com interface React integrada ao WebView2 para
+Aplicação Windows da **4S Base**, com interface React integrada ao WebView2 para
 automatizar cliques do mouse e sequências de teclado. Distribuída como
 instalador `.exe` — **não é preciso ter Python** para usar.
 
 ## ⬇️ Download
 
-[**› Baixar a última versão (AutoClicker-Setup.exe)**](https://github.com/ezsouza/auto-input/releases/latest)
+[**› Baixar a última versão (AutoClicker-Setup.exe)**](https://github.com/4sbase/auto-input/releases/latest)
 
-Todas as versões: [github.com/ezsouza/auto-input/releases](https://github.com/ezsouza/auto-input/releases)
+Todas as versões: [github.com/4sbase/auto-input/releases](https://github.com/4sbase/auto-input/releases)
 
 ## 🚀 Funcionalidades
 
@@ -44,7 +44,7 @@ Todas as versões: [github.com/ezsouza/auto-input/releases](https://github.com/e
 ### Opção A — Usuário final (recomendado)
 
 1. Baixe o instalador **`AutoClicker-Setup.exe`** na
-   [página de Releases](https://github.com/ezsouza/auto-input/releases/latest).
+   [página de Releases](https://github.com/4sbase/auto-input/releases/latest).
 2. Execute o instalador. O assistente permite:
    - **Escolher a pasta de instalação**;
    - Instalar **só para você** (sem admin) ou **para todos** (com admin);
@@ -59,7 +59,7 @@ Todas as versões: [github.com/ezsouza/auto-input/releases](https://github.com/e
 Requer **Python 3.11+**, **Node.js 22+** e o Microsoft Edge WebView2 Runtime.
 
 ```bash
-git clone https://github.com/ezsouza/auto-input.git
+git clone https://github.com/4sbase/auto-input.git
 cd auto-input
 python -m venv venv
 venv\Scripts\activate          # Windows (PowerShell/CMD)
@@ -74,7 +74,7 @@ python main.py
 ## 🔄 Atualizações automáticas
 
 Ao iniciar, o app consulta a última versão publicada em
-[GitHub Releases](https://github.com/ezsouza/auto-input/releases). Se houver
+[GitHub Releases](https://github.com/4sbase/auto-input/releases). Se houver
 uma versão mais nova, um aviso pergunta se deseja abrir a página de download.
 
 A checagem roda em segundo plano, falha silenciosamente sem internet e pode

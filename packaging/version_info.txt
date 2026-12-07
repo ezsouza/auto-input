@@ -18,11 +18,11 @@ VSVersionInfo(
         StringTable(
           '040904B0',
           [
-            StringStruct('CompanyName', 'AutoInput'),
+            StringStruct('CompanyName', '4S Base'),
             StringStruct('FileDescription', 'Auto Clicker e Macro Keyboard'),
             StringStruct('FileVersion', '1.1.0.0'),
             StringStruct('InternalName', 'AutoClicker'),
-            StringStruct('LegalCopyright', 'Copyright (c) 2026'),
+            StringStruct('LegalCopyright', 'Copyright (c) 2026 4S Base'),
             StringStruct('OriginalFilename', 'AutoClicker.exe'),
             StringStruct('ProductName', 'Auto Clicker e Macro Keyboard'),
             StringStruct('ProductVersion', '1.1.0.0')

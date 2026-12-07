@@ -13,7 +13,7 @@ Release no GitHub com o mesmo numero (ex.: tag "v1.1.0").
 __version__ = "1.1.0"
 
 # Repositorio usado para checar atualizacoes (GitHub Releases API).
-GITHUB_OWNER = "ezsouza"
+GITHUB_OWNER = "4sbase"
 GITHUB_REPO = "auto-input"
 
 # Verificar atualizacoes automaticamente ao iniciar o app.
