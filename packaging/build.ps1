@@ -63,6 +63,11 @@ if (-not (Test-Path $Py)) {
 Write-Host "==> Python: $Py" -ForegroundColor Cyan
 
 if (-not $SkipBuild) {
+    & npm.cmd --prefix (Join-Path $Root "frontend") ci
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar dependencias React." }
+    & npm.cmd --prefix (Join-Path $Root "frontend") run build
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar a interface React." }
+
     # --- Dependencias de build ---
     Write-Host "==> Instalando dependencias (requirements + pyinstaller)..." -ForegroundColor Cyan
     & $Py -m pip install --upgrade pip

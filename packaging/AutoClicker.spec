@@ -17,17 +17,15 @@ ASSETS = os.path.join(PACKAGING, "assets")
 
 # Recursos da propria aplicacao (lidos via dirname(dirname(__file__)) -> _internal)
 datas = [
+    (os.path.join(ROOT, "frontend", "dist", "*"), "frontend/dist"),
     (os.path.join(ROOT, "config"), "config"),
-    (os.path.join(ROOT, "themes"), "themes"),
-    (os.path.join(ROOT, "translations.json"), "."),
     # icone usado em tempo de execucao (favicon da janela)
     (os.path.join(ASSETS, "app.ico"), "assets"),
 ]
 binaries = []
 hiddenimports = []
 
-# customtkinter embute temas/fontes proprios que precisam ser coletados
-for pkg in ("customtkinter", "pynput", "pygetwindow"):
+for pkg in ("pynput", "pygetwindow"):
     pkg_datas, pkg_bins, pkg_hidden = collect_all(pkg)
     datas += pkg_datas
     binaries += pkg_bins
@@ -45,7 +43,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=["tkinter", "_tkinter", "PIL"],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
     cipher=block_cipher,

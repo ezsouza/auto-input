@@ -1,0 +1,384 @@
+"""Commands exposed to the bundled React interface."""
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import webbrowser
+from dataclasses import asdict
+from pathlib import Path
+
+import webview
+from pynput.keyboard import Key, Listener
+
+from core.auto_clicker import AutoClicker
+from core.auto_keyboard import AutoKeyboard
+from core.profiles import ProfileStore
+from core.updater import check_for_updates
+from core.window_manager import WindowManager, WindowTarget
+from desktop.window_icons import window_icon
+from desktop.monitor import MonitorBridge
+from version import __version__, UPDATE_CHECK_ENABLED, GITHUB_OWNER, GITHUB_REPO
+
+
+def number(value, minimum, maximum):
+    try:
+        value = float(str(value).replace(",", "."))
+    except ValueError:
+        raise ValueError("NUMBER_RANGE") from None
+    if not math.isfinite(value) or not minimum <= value <= maximum:
+        raise ValueError("NUMBER_RANGE")
+    return value
+
+
+def count(value, minimum=0):
+    try:
+        value = int(str(value))
+    except ValueError:
+        raise ValueError("INVALID_COUNT") from None
+    if value < minimum:
+        raise ValueError("INVALID_COUNT")
+    return value
+
+
+def clean_areas(areas):
+    for area in areas:
+        if len(area) != 4 or not all(0 <= v <= 1 for v in area) or area[0] > area[2] or area[1] > area[3]:
+            raise ValueError("INVALID_AREA")
+    return areas
+
+
+def display_target(target):
+    return {**asdict(target), "icon": window_icon(target)} if target else None
+
+
+def portable(settings):
+    result = {}
+    for name in ("mouse", "keyboard"):
+        if name not in settings:
+            continue
+        row = dict(settings[name])
+        if row.get("target") is not None:
+            row["target"] = {k: row["target"][k] for k in ("title", "executable")}
+        result[name] = row
+    if not result:
+        raise ValueError("INVALID_CONFIG")
+    return result
+
+
+class DesktopAPI:
+    def __init__(self):
+        self._wm = WindowManager()
+        self._mouse = AutoClicker(self._wm)
+        self._keyboard = AutoKeyboard(self._wm)
+        self._profiles = ProfileStore()
+        self._lock = threading.RLock()
+        self._recording = False
+        self._captured = None
+        self._epoch = 0
+        self._closed = False
+        self._picker_cancel = None
+        self._window = None
+        self._listener = Listener(on_press=self._key)
+        self._prefs = self._profiles.path.parent / "studio-preferences.json"
+        self._appearance = {"theme": "system", "language": "pt-BR"}
+        self._monitor = MonitorBridge(self)
+
+    def _bind(self, window):
+        self._window = window
+        self._listener.start()
+
+    def _close(self):
+        with self._lock:
+            self._closed = True
+            self.cancel_area()
+            self.stop("all")
+        self._listener.stop()
+        if self._monitor._window is not None:
+            self._monitor._window.destroy()
+
+    def _key(self, key):
+        with self._lock:
+            if key == Key.esc and self._picker_cancel is not None:
+                self.cancel_area()
+            elif key == Key.f9:
+                self.stop("all")
+            elif self._recording:
+                self._captured = self._keyboard.encode_key(key)
+                self._recording = False
+
+    def boot(self):
+        player = self._wm.find_roblox()
+        base = Path(__file__).resolve().parents[1]
+        with (base / "config/app_config.json").open(encoding="utf-8") as f:
+            language = json.load(f).get("language", "pt-BR")
+        prefs = {"language": language, "theme": "system"}
+        if self._prefs.exists():
+            try:
+                prefs.update(json.loads(self._prefs.read_text("utf-8")))
+            except (ValueError, OSError):
+                pass
+        self._appearance = prefs
+        return {"version": __version__, "preferences": prefs, "profiles": self._profiles.catalog(),
+                "target": display_target(player), "epoch": self._epoch}
+
+    def preferences(self, language, theme):
+        if language not in ("pt-BR", "en-US", "es-ES") or theme not in ("system", "light", "dark"):
+            raise ValueError("INVALID_PREFS")
+        self._prefs.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=self._prefs.parent, mode="w", delete=False, encoding="utf-8") as f:
+            json.dump({"language": language, "theme": theme}, f)
+        os.replace(f.name, self._prefs)
+        self._appearance = {"language": language, "theme": theme}
+
+    def open_monitor(self):
+        self._monitor._enter_compact()
+
+    def _monitor_snapshot(self):
+        with self._lock:
+            def channel(engine, armed):
+                state = engine.status
+                target = engine.target
+                if armed and target:
+                    if not self._wm.get_window_hwnd(target):
+                        state = "target_missing"
+                    elif not self._wm.is_window_active(target):
+                        state = "waiting_focus"
+                if not armed and state not in ("target_missing", "lock_interrupted", "input_blocked", "send_failed"):
+                    state = "stopped"
+                return {"state": state, "armed": armed, "target": target.title if target else ""}
+            mouse = channel(self._mouse, self._mouse.is_clicking)
+            keyboard = channel(self._keyboard, self._keyboard.is_running)
+            return {"mouse": mouse, "keyboard": keyboard, **self._mouse.metrics(),
+                    "sequences": self._keyboard.sequences, "preferences": self._appearance}
+
+    def windows(self):
+        return [display_target(w) for w in self._wm.get_all_windows()]
+
+    def _target(self, target):
+        if target is None:
+            return None
+        if "hwnd" in target:
+            window = WindowTarget(target["hwnd"], target["pid"], target["title"], target["executable"])
+        else:
+            window = self._wm.restore_target(target)
+        if not self._wm.get_window_hwnd(window):
+            raise ValueError("TARGET_MISSING")
+        return window
+
+    def start(self, channel, row, epoch, confirm_lock=False):
+        with self._lock:
+            if self._closed or epoch != self._epoch:
+                return self.status()
+            if not self._mouse.is_clicking and not self._keyboard.is_running:
+                self._monitor._dismissed = False
+            if channel == "both":
+                start_mouse = not self._mouse.is_clicking
+                start_keys = not self._keyboard.is_running
+                if not start_mouse and not start_keys:
+                    return self.status()
+                mouse = self._prepare_mouse(row["mouse"], confirm_lock) if start_mouse else None
+                if start_keys:
+                    keys, keyboard = self._prepare_keyboard(row["keyboard"])
+                if start_mouse:
+                    self._start_mouse(mouse)
+                try:
+                    if start_keys:
+                        self._keyboard.set_keys_sequence(keys)
+                        self._keyboard.start(**keyboard)
+                except Exception:
+                    if start_mouse:
+                        self._mouse.stop()
+                    raise
+                self._monitor._sync_visibility()
+                return self.status()
+            if channel == "mouse":
+                self._start_mouse(self._prepare_mouse(row, confirm_lock))
+            elif channel == "keyboard":
+                if not self._keyboard.is_running:
+                    keys, settings = self._prepare_keyboard(row)
+                    self._keyboard.set_keys_sequence(keys)
+                    self._keyboard.start(**settings)
+            else:
+                raise ValueError("INVALID_CONFIG")
+            self._monitor._sync_visibility()
+            return self.status()
+
+    def _prepare_mouse(self, row, confirm_lock):
+        target = self._target(row.get("target"))
+        mode = row.get("mode", "custom")
+        interval, total, pause, kind = 0.1, 0, None, "single"
+        if mode == "total":
+            total = count(row["total_count"], 1)
+        elif mode == "custom":
+            interval = number(row["interval"], 0.01, 5)
+            total = count(row["repeat"], int(bool(row["repeat_batches"])))
+            if row["repeat_batches"]:
+                pause = number(row["batch_pause"], 0.000001, threading.TIMEOUT_MAX)
+            kind = row["click_type"]
+        elif mode != "continuous":
+            raise ValueError("INVALID_CONFIG")
+        areas = clean_areas(row.get("areas", []))
+        lock_cursor = row.get("lock_cursor") is True
+        if lock_cursor and not (confirm_lock is True and areas and target and self._listener.is_alive()):
+            raise ValueError("LOCK_CONFIRM")
+        return dict(interval=interval, button=row["button"], click_type=kind, count=total, target_window=target,
+                    batch_pause=pause, areas=areas, lock_cursor=lock_cursor)
+
+    def _start_mouse(self, settings):
+        target = settings["target_window"]
+        if target and (target.is_roblox or settings["lock_cursor"]):
+            self._wm.focus_window(target.hwnd)
+        self._mouse.start(**settings)
+
+    def _prepare_keyboard(self, row):
+        target = self._target(row.get("target"))
+        keys = [self._keyboard.decode_key(k) for k in row["keys"]]
+        if not keys:
+            raise ValueError("EMPTY_KEYS")
+        return keys, dict(interval=number(row["interval"], .01, 5), count=count(row["repeat"]),
+                          use_custom_press=bool(row["use_custom_press"]),
+                          press_duration=number(row["press_duration"], .1, 10), target_window=target)
+
+    def stop(self, channel):
+        with self._lock:
+            self._epoch += 1
+            if channel in ("all", "mouse"):
+                self._mouse.stop()
+            if channel in ("all", "keyboard"):
+                self._keyboard.stop()
+            self._recording = False
+            self._captured = None
+            return self.status()
+
+    def status(self):
+        with self._lock:
+            key, self._captured = self._captured, None
+            view = self._monitor_snapshot()
+            return {"mouse": view["mouse"]["armed"], "keyboard": view["keyboard"]["armed"],
+                    "status": view["mouse"]["state"], "keyboard_status": view["keyboard"]["state"],
+                    "capture": self._recording, "key": key, "epoch": self._epoch}
+
+    def capture(self, enabled):
+        with self._lock:
+            self._captured = None
+            self._recording = bool(enabled)
+
+    def cancel_area(self):
+        with self._lock:
+            if self._picker_cancel is not None:
+                self._picker_cancel.touch()
+
+    def pick_area(self, target, areas, hint, cancel_label="Esc"):
+        with tempfile.TemporaryDirectory() as folder:
+            exchange = Path(folder) / "area.json"
+            cancel = exchange.with_suffix(".cancel")
+            with self._lock:
+                if self._closed or self._picker_cancel is not None:
+                    return None
+                self._picker_cancel = cancel
+            try:
+                window = self._target(target)
+                if not window:
+                    raise ValueError("PICK_TARGET")
+                self.stop("mouse")
+                exchange.write_text(json.dumps([asdict(window), clean_areas(areas), hint, cancel_label]), "utf-8")
+                self._wm.focus_window(window.hwnd)
+                cmd = [sys.executable]
+                if not getattr(sys, "frozen", False):
+                    cmd.append(str(Path(__file__).resolve().parents[1] / "main.py"))
+                process = subprocess.run([*cmd, "--pick-area", str(exchange)])
+                if cancel.exists():
+                    return None
+                if process.returncode:
+                    raise ValueError("PICK_FAILED")
+                result = json.loads(exchange.read_text("utf-8"))
+                if result.get("error"):
+                    raise ValueError(result["error"])
+                return result["area"]
+            except OSError:
+                raise ValueError("PICK_FAILED") from None
+            finally:
+                with self._lock:
+                    self._picker_cancel = None
+
+    def _restore(self, settings, stop=True):
+        for name in ("mouse", "keyboard"):
+            if name not in settings:
+                continue
+            row = settings[name]
+            if not isinstance(row, dict):
+                raise ValueError("INVALID_CONFIG")
+            if row.get("target"):
+                row["target"] = display_target(self._wm.restore_target(row["target"]))
+        if "keyboard" in settings:
+            for k in settings["keyboard"].get("keys", []):
+                self._keyboard.decode_key(k)
+        if "mouse" in settings:
+            row = settings["mouse"]
+            if clean_areas(row.get("areas", [])) and not row.get("target"):
+                raise ValueError("PICK_TARGET")
+        if not any(k in settings for k in ("mouse", "keyboard")):
+            raise ValueError("INVALID_CONFIG")
+        if stop:
+            self.stop("all" if "mouse" in settings and "keyboard" in settings else
+                      "mouse" if "mouse" in settings else "keyboard")
+        return settings
+
+    def load_profile(self, name):
+        return self._restore(self._profiles.load(name))
+
+    def inspect_profile(self, name):
+        return self._restore(self._profiles.load(name), stop=False)
+
+    def rename_profile(self, name, revision, new_name):
+        self._profiles.rename(name, revision, new_name)
+        return self._profiles.catalog()
+
+    def update_profile(self, name, revision, settings):
+        self._profiles.update(name, revision, portable(settings))
+        return self._profiles.catalog()
+
+    def delete_profile(self, name, revision):
+        self._profiles.delete(name, revision)
+        return self._profiles.catalog()
+
+    def profile_catalog(self):
+        return self._profiles.catalog()
+
+    def save_profile(self, name, settings, overwrite):
+        try:
+            self._profiles.save(name, portable(settings), overwrite=overwrite)
+        except FileExistsError:
+            return {"exists": True}
+        return {"profiles": self._profiles.catalog()}
+
+    def import_config(self):
+        paths = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=("JSON (*.json)",))
+        if paths:
+            try:
+                payload = json.loads(Path(paths[0]).read_text("utf-8-sig"))
+                if not isinstance(payload, dict):
+                    raise ValueError("Invalid JSON object")
+                return self._restore(payload)
+            except (ValueError, KeyError, TypeError, OSError) as exc:
+                raise ValueError("IMPORT_FAILED") from exc
+
+    def export_config(self, settings):
+        path = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename="AutoInput.json",
+                                                file_types=("JSON (*.json)",))
+        if path:
+            Path(path if isinstance(path, str) else path[0]).write_text(
+                json.dumps(portable(settings), ensure_ascii=False, indent=2), encoding="utf-8")
+            return True
+
+    def update_info(self):
+        return check_for_updates() if UPDATE_CHECK_ENABLED else None
+
+    def open_release(self):
+        webbrowser.open(f"https://github.com/{GITHUB_OWNER}/{GITHUB_REPO}/releases/latest")
+
+    def fullscreen(self):
+        self._window.toggle_fullscreen()
