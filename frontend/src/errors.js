@@ -1,4 +1,9 @@
 const messages = {
+  UPDATE_REQUIRED: [
+    "Instale a atualização obrigatória para iniciar uma automação.",
+    "Install the required update to start automation.",
+    "Instala la actualización obligatoria para iniciar una automatización.",
+  ],
   PROFILE_CHANGED: [
     "O perfil foi alterado ou excluído. Abra-o novamente na lista.",
     "The profile changed or was deleted. Reopen it from the list.",

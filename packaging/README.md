@@ -78,7 +78,11 @@ O app verifica atualizações via **GitHub Releases** ao iniciar
 3. Crie uma **Release** na seção **Releases** deste repositório com a tag
    `v<versão>` e anexe o `AutoClicker-Setup-<versão>.exe`.
 
-Os usuários verão o aviso de atualização no próximo início do app.
+4. Publique a release estável como **Latest**, com o instalador assinado já anexado. O Studio consulta o GitHub ao abrir, a cada seis horas e pelo botão **Buscar atualizações** em **Preferências**.
+
+Para uma atualização opcional, mantenha o mínimo de suporte atual. Para tornar uma correção obrigatória, após publicar o instalador altere `minimum_version` em [update-policy.json](update-policy.json) na branch padrão para a primeira versão que contém a correção. Use `security` em `reason` para segurança ou `maintenance` para outros encerramentos de suporte. Mantenha esse mínimo nas releases opcionais seguintes para quem pular versões. O mínimo deve corresponder a uma versão já distribuída.
+
+O aviso obrigatório interrompe as automações nas instalações abaixo do mínimo e exige instalar a atualização para retomá-las. O Studio guarda a última atualização conhecida no perfil local do Windows. Uma instalação precisa chegar ao GitHub ao menos uma vez para descobrir uma nova exigência. O botão **Baixar instalador** abre o download oficial no navegador. Execute o instalador para concluir o upgrade.
 
 ## Passos manuais (sem `build.ps1`)
 

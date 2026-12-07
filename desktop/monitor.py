@@ -17,8 +17,11 @@ class MonitorBridge:
 
     def snapshot(self):
         snapshot = self._studio._monitor_snapshot()
+        release = self._studio._release
+        snapshot["requiredUpdate"] = release["version"] if release and release["required"] else None
+        snapshot["availableUpdate"] = release["version"] if release else None
         last = self._studio._last_run
-        snapshot["canRestart"] = bool(last)
+        snapshot["canRestart"] = bool(last) and not snapshot["requiredUpdate"]
         snapshot["restartLocksCursor"] = bool(last.get("mouse", {}).get("lock_cursor"))
         now = time.monotonic()
         now_ms = now * 1000

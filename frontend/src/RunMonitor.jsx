@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Activity,
+  ArrowDownToLine,
   ExternalLink,
   Keyboard,
   MousePointer2,
@@ -25,6 +26,8 @@ const strings = {
   ],
   studio: ["Abrir Studio", "Open Studio", "Abrir Studio"],
   close: ["Fechar monitor", "Close monitor", "Cerrar monitor"],
+  requiredUpdate: ["Atualização obrigatória", "Required update", "Actualización obligatoria"],
+  update: ["Atualizar", "Update", "Actualizar"],
   stop: ["Parar tudo", "Stop all", "Detener todo"],
   resume: ["Continuar", "Resume", "Continuar"],
   pauseRun: ["Pausar", "Pause", "Pausar"],
@@ -227,6 +230,11 @@ function RunMonitor() {
           <Activity size={17} />
           <h1>{t("title")}</h1>
         </div>
+        {data?.availableUpdate && !data.requiredUpdate && (
+          <Button className="monitor-update" kind="quiet" icon={ArrowDownToLine}
+            title={t("update") + " · " + data.availableUpdate}
+            aria-label={t("update") + " · " + data.availableUpdate} onClick={() => call("open_studio")} />
+        )}
         <button
           className="btn monitor-open"
           aria-label={t("studio")}
@@ -310,9 +318,11 @@ function RunMonitor() {
       </main>
       <footer>
         {error && <small role="alert">{errorText(error, (...labels) => labels[lang])}</small>}
-        {confirmLock && !armed && <small>{t("confirmLock")}</small>}
+        {confirmLock && !armed && !data?.requiredUpdate && <small>{t("confirmLock")}</small>}
         <div className="monitor-actions">
-        {armed ? <>
+        {data?.requiredUpdate ? <button className="btn" onClick={() => call("open_studio")}>
+          {t("requiredUpdate")} · {data.requiredUpdate}</button>
+        : armed ? <>
           <button className="btn" disabled={pending || offline} onClick={() => call("stop_all")}>
             <Square size={12}/>{t("stop")}</button>
           <button className="btn primary" disabled={pending || offline} onClick={() => call(paused ? "resume_all" : "pause_all")}>

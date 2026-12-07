@@ -75,12 +75,7 @@ python main.py
 
 ## 🔄 Atualizações automáticas
 
-Ao iniciar, o app consulta a última versão publicada em
-[GitHub Releases](../../releases). Se houver
-uma versão mais nova, um aviso pergunta se deseja abrir a página de download.
-
-A checagem roda em segundo plano, falha silenciosamente sem internet e pode
-ser desativada em [`version.py`](version.py) (`UPDATE_CHECK_ENABLED = False`).
+O Studio consulta as [releases estáveis](../../releases) ao abrir e a cada seis horas. **Preferências → Buscar atualizações** verifica na hora. Quando há um instalador novo, o aviso de download fica disponível enquanto você usa a versão atual. Se a versão instalada estiver abaixo do mínimo de suporte publicado pelo projeto, o Studio interrompe as automações até a instalação da atualização. A política e o processo de publicação estão no [guia de distribuição](packaging/README.md).
 
 ---
 

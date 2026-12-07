@@ -991,7 +991,7 @@ h3 {
 }
 .icon-btn,
 .alert button,
-.update > button:last-child {
+.update > button:last-child:not(.btn) {
   display: grid;
   place-items: center;
   border-radius: 6px;
@@ -1057,6 +1057,12 @@ h3 {
 .update span {
   flex: 1;
 }
+.release-notice.required {
+  border-color: var(--warn);
+  border-left-width: 4px;
+}
+.release-notice.required strong { color: var(--warn); }
+.release-notice small { display: block; margin-top: 3px; }
 @media (min-width: 1450px) {
   .shell {
     grid-template-columns: 226px 1fr;

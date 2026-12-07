@@ -108,10 +108,11 @@ function App() {
     [picking, setPicking] = useState(false);
   const [error, setError] = useState(""),
     [notice, notify] = useState(""),
-    [release, setRelease] = useState(null),
+    [checkState, setCheckState] = useState(""),
     [busy, lock] = useState(false);
   const epoch = useRef(0),
     pending = useRef(false);
+  const release = run.release;
   const t = (pt, en, es) =>
     prefs.language === "es-ES"
       ? (es ?? spanish[en] ?? en)
@@ -166,12 +167,6 @@ function App() {
           mouse: { ...mouseDefaults, target: info.target },
           keyboard: { ...keyDefaults, target: info.target },
         });
-        api()
-          .update_info()
-          .then((v) => {
-            if (!disposed) setRelease(v);
-          })
-          .catch(() => {});
         const poll = async () => {
           try {
             const s = await api().status();
@@ -785,7 +780,7 @@ function App() {
               <div className="run-actions">
                 <Button
                   icon={Layers}
-                  disabled={busy || !boot || (run.mouse && run.keyboard)}
+                  disabled={busy || !boot || release?.required || (run.mouse && run.keyboard)}
                   title={
                     !config.keyboard.keys.length
                       ? t(
@@ -806,7 +801,7 @@ function App() {
                   disabled={
                     !boot ||
                     busy ||
-                    (!run[page] && page === "keyboard" && !row.keys.length)
+                    (!run[page] && (release?.required || (page === "keyboard" && !row.keys.length)))
                   }
                   onClick={() => btnRun(page)}
                 >
@@ -819,7 +814,7 @@ function App() {
               <div className="run-actions">
                 <Button
                   icon={Layers}
-                  disabled={!boot || busy || (run.mouse && run.keyboard)}
+                  disabled={!boot || busy || release?.required || (run.mouse && run.keyboard)}
                   onClick={() => choosePair()}
                 >
                   {pairLabel}
@@ -868,20 +863,20 @@ function App() {
             </div>
           )}
           {release && (
-            <div className="update">
+            <div className={"update release-notice" + (release.required ? " required" : "")}
+              role={release.required ? "alert" : "status"}>
               <span>
-                {t("Atualização disponível", "Update available")} ·{" "}
-                {release.version}
+                <strong>{release.required
+                  ? release.reason === "security"
+                    ? t("Atualização de segurança obrigatória", "Required security update", "Actualización de seguridad obligatoria")
+                    : t("Atualização obrigatória", "Required update", "Actualización obligatoria")
+                  : t("Atualização disponível", "Update available")} · {release.version}</strong>
+                {release.required && <small>{t("Instale a nova versão para voltar a executar as automações.",
+                  "Install the new version to resume automation.", "Instala la nueva versión para reanudar la automatización.")}</small>}
               </span>
-              <Button onClick={() => api().open_release()}>
-                {t("Abrir release", "Open release")}
+              <Button icon={ArrowDownToLine} onClick={() => api().open_release().catch(report)}>
+                {t("Baixar instalador", "Download installer", "Descargar instalador")}
               </Button>
-              <button
-                aria-label={t("Fechar", "Close")}
-                onClick={() => setRelease(null)}
-              >
-                <X size={15} />
-              </button>
             </div>
           )}
           {auto && (
@@ -984,7 +979,7 @@ function App() {
                             className="icon-btn"
                             aria-label={pairLabel}
                             title={pairLabel}
-                            disabled={busy || (run.mouse && run.keyboard)}
+                            disabled={busy || release?.required || (run.mouse && run.keyboard)}
                             onClick={() => choosePair(n)}
                           >
                             <Play size={16} />
@@ -1090,6 +1085,19 @@ function App() {
                   {t("Alternar tela cheia", "Toggle fullscreen")}
                 </Button>
               </div>
+              <div className="pref">
+                <span>{t("Versão instalada", "Installed version", "Versión instalada")} · {boot?.version}</span>
+                <Button icon={RefreshCw} disabled={checkState === "checking"} onClick={async () => {
+                  setCheckState("checking");
+                  try { setCheckState((await api().update_info()).state); }
+                  catch { setCheckState("unavailable"); }
+                }}>{t("Buscar atualizações", "Check for updates", "Buscar actualizaciones")}</Button>
+              </div>
+              <small role="status">{{
+                checking: t("Consultando o GitHub…", "Checking GitHub…", "Consultando GitHub…"),
+                current: !release && t("Você está na versão atual.", "You’re up to date.", "Ya tienes la versión actual."),
+                unavailable: t("Não foi possível consultar o GitHub. Tente novamente.", "Couldn’t check GitHub. Try again.", "No se pudo consultar GitHub. Inténtalo de nuevo."),
+              }[checkState]}</small>
             </Panel>
           )}
           {page === "help" && (

@@ -8,6 +8,7 @@ import tempfile
 import threading
 import webbrowser
 from dataclasses import asdict
+from http.client import HTTPException
 from pathlib import Path
 
 import webview
@@ -16,7 +17,7 @@ from pynput.keyboard import Key, Listener
 from core.auto_clicker import AutoClicker
 from core.auto_keyboard import AutoKeyboard
 from core.profiles import ProfileStore
-from core.updater import check_for_updates
+from core.updater import check_for_updates, validate_release
 from core.window_manager import WindowManager, WindowTarget
 from desktop.window_icons import window_icon
 from desktop.monitor import MonitorBridge
@@ -85,16 +86,33 @@ class DesktopAPI:
         self._prefs = self._profiles.path.parent / "studio-preferences.json"
         self._appearance = {"theme": "system", "language": "pt-BR"}
         self._monitor = MonitorBridge(self)
-        self._release_url = None
+        self._release = None
         self._last_run = {}
+        self._update_lock = threading.Lock()
+        self._update_shutdown = threading.Event()
+        self._update_cache = self._prefs.with_name("studio-update.json")
 
     def _bind(self, window):
         self._window = window
+        try:
+            self._release = validate_release(json.loads(self._update_cache.read_text("utf-8")))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        if UPDATE_CHECK_ENABLED:
+            threading.Thread(target=self._watch_updates, daemon=True).start()
         self._listener.start()
+
+    def _watch_updates(self):
+        while not self._update_shutdown.is_set():
+            result = self.update_info()
+            delay = 900 if result["state"] == "unavailable" else 6 * 3600
+            if self._update_shutdown.wait(delay):
+                return
 
     def _close(self):
         with self._lock:
             self._closed = True
+            self._update_shutdown.set()
             self.cancel_area()
             self.stop("all")
         self._listener.stop()
@@ -152,7 +170,7 @@ class DesktopAPI:
 
     def resume_all(self):
         with self._lock:
-            if not self._closed:
+            if not self._closed and not (self._release and self._release["required"]):
                 for engine in (self._mouse, self._keyboard):
                     engine.control.paused.clear()
             return self.status()
@@ -190,6 +208,8 @@ class DesktopAPI:
         with self._lock:
             if self._closed or epoch != self._epoch:
                 return self.status()
+            if self._release and self._release["required"]:
+                raise ValueError("UPDATE_REQUIRED")
             previous = {c: row for c, row in self._last_run.items()
                         if (self._mouse.is_clicking if c == "mouse" else self._keyboard.is_running)}
             if not previous:
@@ -292,7 +312,7 @@ class DesktopAPI:
             view = self._monitor_snapshot()
             return {"mouse": view["mouse"]["armed"], "keyboard": view["keyboard"]["armed"],
                     "status": view["mouse"]["state"], "keyboard_status": view["keyboard"]["state"],
-                    "capture": self._recording, "key": key, "epoch": self._epoch}
+                    "capture": self._recording, "key": key, "epoch": self._epoch, "release": self._release}
 
     def capture(self, enabled):
         with self._lock:
@@ -413,13 +433,33 @@ class DesktopAPI:
             return True
 
     def update_info(self):
-        release = check_for_updates() if UPDATE_CHECK_ENABLED else None
-        self._release_url = release["page_url"] if release else None
-        return release
+        with self._update_lock:
+            try:
+                release = check_for_updates()
+            except (OSError, ValueError, KeyError, TypeError, HTTPException):
+                return {"state": "unavailable", "release": self._release}
+            with self._lock:
+                if not self._closed:
+                    self._release = release
+                    if release and release["required"] and (self._mouse.is_clicking or self._keyboard.is_running):
+                        self.stop("all")
+                    try:
+                        if release:
+                            self._update_cache.parent.mkdir(parents=True, exist_ok=True)
+                            with tempfile.NamedTemporaryFile(dir=self._update_cache.parent, mode="w",
+                                                             encoding="utf-8", delete=False) as f:
+                                json.dump(release, f)
+                            os.replace(f.name, self._update_cache)
+                        else:
+                            self._update_cache.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+            return {"state": "available" if release else "current", "release": release}
 
     def open_release(self):
-        if self._release_url and self._release_url.startswith("https://github.com/"):
-            webbrowser.open(self._release_url)
+        release = self._release
+        if release:
+            webbrowser.open(release["download_url"])
 
     def fullscreen(self):
         self._window.toggle_fullscreen()
