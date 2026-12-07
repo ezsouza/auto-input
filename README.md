@@ -1,6 +1,6 @@
 # Auto Clicker e Macro Keyboard
 
-Aplicação Windows com interface gráfica moderna (CustomTkinter) para
+Aplicação Windows com interface React integrada ao WebView2 para
 automatizar cliques do mouse e sequências de teclado. Distribuída como
 instalador `.exe` — **não é preciso ter Python** para usar.
 
@@ -28,10 +28,13 @@ Todas as versões: [github.com/ezsouza/auto-input/releases](https://github.com/e
 
 ### 🎮 Controle
 - **Tecla F9 para PARAR todas as ações**
-- Interface moderna com abas e tema dark
-- Status em tempo real
+- Navegação lateral para mouse, teclado e perfis, com temas claro e escuro
+- Minimizar o Studio durante a execução abre o monitor flutuante. Restaurar ou maximizar o Studio recolhe o monitor. O ícone de duas janelas também permite entrar nesse modo com a execução parada.
+- As duas linhas do gráfico mostram os cliques e as teclas enviados nos últimos segundos. Uma pausa aparece como um trecho plano.
+- O monitor mostra os cliques enviados no último segundo, o total enviado, os lotes e as sequências de teclado concluídas. Mouse e teclado indicam separadamente quando estão aguardando foco ou quando o destino foi fechado.
+- Fechar o monitor mantém a execução. Para encerrar mouse e teclado, use **Parar tudo** ou **F9**.
 - Mouse e teclado podem rodar simultaneamente
-- Bilíngue (pt-BR / en-US)
+- Interface em português, inglês e espanhol
 - **Verificação automática de atualizações** ao iniciar
 
 ---
@@ -46,14 +49,14 @@ Todas as versões: [github.com/ezsouza/auto-input/releases](https://github.com/e
    - **Escolher a pasta de instalação**;
    - Instalar **só para você** (sem admin) ou **para todos** (com admin);
    - Criar **atalhos na Área de Trabalho e/ou Menu Iniciar**.
-3. Abra o app pelo atalho criado.
+3. Abra o app pelo atalho criado. A interface do Studio requer o Microsoft Edge WebView2 Runtime.
 
 > **Desinstalação:** _Configurações → Aplicativos_ (ou _Painel de Controle →
 > Programas e Recursos_) → **Auto Clicker e Macro Keyboard** → Desinstalar.
 
 ### Opção B — A partir do código (desenvolvedores)
 
-Requer **Python 3.10+**.
+Requer **Python 3.11+**, **Node.js 22+** e o Microsoft Edge WebView2 Runtime.
 
 ```bash
 git clone https://github.com/ezsouza/auto-input.git
@@ -61,6 +64,8 @@ cd auto-input
 python -m venv venv
 venv\Scripts\activate          # Windows (PowerShell/CMD)
 pip install -r requirements.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
 python main.py
 ```
 
@@ -79,17 +84,19 @@ ser desativada em [`version.py`](version.py) (`UPDATE_CHECK_ENABLED = False`).
 
 ## ▶️ Como usar
 
-Na aba **Auto Click**, ajuste o tempo entre cliques, escolha o botão e o tipo
-de clique. Para fazer **10 cliques, esperar 10 segundos e repetir**, digite
-**10** em **Cliques**, marque **Repetir lote até parar**, informe **10** em
-**Pausa entre lotes (s)** e clique em **Iniciar**. A pausa começa após o
-último clique do lote. **Parar** ou **F9** interrompe inclusive a espera.
-Com a repetição desmarcada, o lote roda uma vez. A quantidade **0** mantém
-os cliques contínuos.
+Na navegação lateral, abra **Auto clique** e escolha **Contínuo**, **Quantidade** ou **Personalizado**. Configure o destino e use **Iniciar execução**. O painel lateral mostra a prévia do intervalo configurado. **F9** interrompe as automações nas duas abas.
 
-**Auto Keyboard (aba Teclado):** adicione teclas por captura, defina intervalo
-e (opcional) "segurar tecla" + duração e repetições → **▶ Executar**.
-Pressione **F9** para parar.
+Para clicar em locais específicos, escolha uma janela em **Destino** e use **Marcar área**. Arraste sobre a janela ou marque um ponto. A sequência percorre as áreas na ordem de seleção. No Roblox, a execução exige que a janela esteja em primeiro plano.
+
+Para manter o mouse dentro da área de cada clique, ative **Travar cursor na área**. Ao iniciar, confirme **Travar e iniciar**. **F9** encerra a execução e libera o cursor, inclusive durante a pausa entre lotes. Se a janela perder o foco, a trava também é liberada.
+
+Em **Macro de teclado**, use **Capturar tecla** para montar a sequência, defina o intervalo, as repetições e a duração de pressão. Em **Salvar como perfil**, escolha **Auto clique**, **Macro de teclado** ou **Mouse e teclado**. **Perfis** permite filtrar por tipo. Carregar um perfil individual abre a tela correspondente e preserva a configuração da outra automação. Os perfis anteriores que contêm as duas configurações aparecem como **Mouse e teclado**.
+
+Em **Perfis**, use **Editar**, **Renomear** ou **Excluir** para gerenciar um perfil. A exclusão pede confirmação. Para combinar dois perfis salvos, escolha **Executar mouse e teclado** e selecione cada configuração.
+
+Use **Iniciar ambos** para executar o mouse e o teclado juntos após configurar a sequência de teclas. A barra lateral mostra o perfil carregado e o estado de execução de cada automação. **F9** para as duas. Também é possível importar e exportar configurações JSON.
+
+Na barra superior ou em **Preferências**, selecione **Sistema** para acompanhar o Windows, **Claro** ou **Escuro**. Em **Preferências**, os botões com bandeiras alternam entre português, inglês e espanhol. O Studio guarda as escolhas para a próxima abertura.
 
 ## ⚠️ Importante
 
@@ -98,37 +105,12 @@ Pressione **F9** para parar.
 
 ---
 
-## 🏗️ Arquitetura
+## Arquitetura
 
-```
-auto-input/
-├── main.py                  # Entry point (tema + inicialização)
-├── version.py               # Versão e config de atualização
-├── requirements.txt
-├── translations.json        # Traduções pt-BR / en-US
-│
-├── core/                    # Lógica de automação
-│   ├── auto_clicker.py
-│   ├── auto_keyboard.py
-│   ├── window_manager.py
-│   └── updater.py           # Verificação de atualizações (GitHub Releases)
-│
-├── gui/                     # Interface (CustomTkinter)
-│   ├── main_window.py
-│   ├── mouse_tab.py · keyboard_tab.py
-│   ├── menu_bar.py · dialogs.py
-│   ├── window_selector.py · documentation_window.py
-│
-├── config/                  # Configurações (idioma, menus)
-├── themes/                  # Tema modern_dark.json
-│
-└── packaging/               # Build do instalador (.exe) — ver packaging/README.md
-    ├── assets/app.ico · app.png
-    ├── AutoClicker.spec     # PyInstaller
-    ├── installer.iss        # Inno Setup
-    ├── version_info.txt
-    └── build.ps1
-```
+- `frontend/` contém a interface React e o símbolo do Studio.
+- `desktop/` conecta a interface ao Windows e exibe o seletor de áreas.
+- `core/` contém as automações, perfis SQLite e a consulta de atualizações.
+- `packaging/` gera o executável e o instalador para Windows.
 
 ## 🛠️ Gerar o instalador
 
@@ -143,8 +125,8 @@ Gera o app com PyInstaller, compila o instalador com Inno Setup e copia a
 
 ## 🛠️ Tecnologias
 
-- **Python 3** · **CustomTkinter** (UI) · **pynput** (mouse/teclado) ·
-  **PyGetWindow** + **pywin32** (janelas) · **Pillow** (imagens)
+- **Python 3** · **React e WebView2** (interface) · **pynput** (mouse/teclado) ·
+  **PyGetWindow** + **pywin32** (janelas)
 - **PyInstaller** (empacotamento) · **Inno Setup** (instalador)
 
 ## 📝 Licença

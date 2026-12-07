@@ -8,8 +8,7 @@ Keyboard**, para que qualquer pessoa use o programa **sem ter Python**.
 ```
 packaging/
 ├── assets/
-│   ├── app.ico          # ícone do app (.exe, atalhos, instalador)
-│   └── app.png          # versão PNG do ícone
+│   └── app.ico          # ícone do app (.exe, atalhos, instalador)
 ├── AutoClicker.spec     # config do PyInstaller (recursos embutidos)
 ├── version_info.txt     # metadados de versão do .exe
 ├── installer.iss        # script do Inno Setup (instala/desinstala/atalhos)
@@ -23,7 +22,7 @@ packaging/
 
 ## Pré-requisitos (apenas na máquina que compila)
 
-1. **Python 3.13** — a `venv/` do projeto serve.
+1. **Node.js 22+**, npm e **Python 3.13** — a `venv/` do projeto serve.
 2. **PyInstaller** — instalado automaticamente pelo `build.ps1`.
 3. **Inno Setup 6+** — instale uma vez:
    ```powershell
@@ -80,6 +79,8 @@ Os usuários verão o aviso de atualização no próximo início do app.
 ## Passos manuais (sem `build.ps1`)
 
 ```powershell
+npm --prefix frontend ci
+npm --prefix frontend run build
 venv\Scripts\python.exe -m PyInstaller packaging\AutoClicker.spec --noconfirm --clean
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" /DMyAppVersion=1.0.0 packaging\installer.iss
 ```
@@ -88,8 +89,6 @@ venv\Scripts\python.exe -m PyInstaller packaging\AutoClicker.spec --noconfirm --
 
 - Empacotado em modo **onedir** (`.exe` + `_internal/`), de início rápido;
   o instalador junta tudo num único `Setup.exe`.
-- `config/`, `themes/` e `translations.json` são embutidos. Se instalar em
-  *Arquivos de Programas* (todos os usuários), salvar configurações pelo app
-  exige admin. Para uso pessoal, escolha *"somente para mim"* no assistente.
+- Os perfis e preferências são gravados em `%LOCALAPPDATA%\AutoInput`.
 - O `AppId` (GUID) em `installer.iss` identifica o produto para
   upgrades/desinstalação. **Não altere** entre versões.
