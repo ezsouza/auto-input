@@ -20,7 +20,7 @@ from core.updater import check_for_updates
 from core.window_manager import WindowManager, WindowTarget
 from desktop.window_icons import window_icon
 from desktop.monitor import MonitorBridge
-from version import __version__, UPDATE_CHECK_ENABLED, GITHUB_OWNER, GITHUB_REPO
+from version import __version__, UPDATE_CHECK_ENABLED
 
 
 def number(value, minimum, maximum):
@@ -85,6 +85,7 @@ class DesktopAPI:
         self._prefs = self._profiles.path.parent / "studio-preferences.json"
         self._appearance = {"theme": "system", "language": "pt-BR"}
         self._monitor = MonitorBridge(self)
+        self._release_url = None
 
     def _bind(self, window):
         self._window = window
@@ -375,10 +376,13 @@ class DesktopAPI:
             return True
 
     def update_info(self):
-        return check_for_updates() if UPDATE_CHECK_ENABLED else None
+        release = check_for_updates() if UPDATE_CHECK_ENABLED else None
+        self._release_url = release["page_url"] if release else None
+        return release
 
     def open_release(self):
-        webbrowser.open(f"https://github.com/{GITHUB_OWNER}/{GITHUB_REPO}/releases/latest")
+        if self._release_url and self._release_url.startswith("https://github.com/"):
+            webbrowser.open(self._release_url)
 
     def fullscreen(self):
         self._window.toggle_fullscreen()
